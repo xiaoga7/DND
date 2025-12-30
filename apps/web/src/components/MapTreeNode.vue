@@ -7,14 +7,17 @@
     >
       <span class="map-name">{{ map.name }}</span>
       <button
-        @click.stop="$emit('createChild', map.id)"
         class="btn-add-child"
         title="建立子地圖"
+        @click.stop="$emit('createChild', map.id)"
       >
         +
       </button>
     </div>
-    <div v-if="map.childMaps && map.childMaps.length > 0" class="map-tree-children">
+    <div
+      v-if="map.childMaps && map.childMaps.length > 0"
+      class="map-tree-children"
+    >
       <MapTreeNode
         v-for="child in map.childMaps"
         :key="child.id"

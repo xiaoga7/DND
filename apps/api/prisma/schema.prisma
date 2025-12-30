@@ -314,6 +314,7 @@ model Location {
   npcId       String?        // Linked NPC
   x           Float          @default(0) // Position on map (0-100)
   y           Float          @default(0)
+  isVisible   Boolean        @default(false)
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
 
@@ -330,6 +331,7 @@ model LocationItem {
   itemId     String
   quantity   Int      @default(1)
   price      Int?     // Price in gold pieces (null means use item default price)
+  isVisible  Boolean  @default(true)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 

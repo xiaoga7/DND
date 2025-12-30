@@ -1,33 +1,97 @@
 <template>
   <div class="monsters-list">
-    <div v-if="loading" class="loading">載入中...</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
-    <div v-else class="content">
+    <div
+      v-if="loading"
+      class="loading"
+    >
+      載入中...
+    </div>
+    <div
+      v-else-if="error"
+      class="error"
+    >
+      {{ error }}
+    </div>
+    <div
+      v-else
+      class="content"
+    >
       <div class="header">
-        <button @click="goBack" class="btn btn-secondary">← 返回世界</button>
-        <button @click="showCreateModal = true" class="btn btn-primary">+ 新建怪物</button>
+        <button
+          class="btn btn-secondary"
+          @click="goBack"
+        >
+          ← 返回世界
+        </button>
+        <button
+          class="btn btn-primary"
+          @click="showCreateModal = true"
+        >
+          + 新建怪物
+        </button>
       </div>
 
       <h1>怪物列表</h1>
 
-      <div v-if="monstersLoading" class="loading">載入怪物中...</div>
-      <div v-else-if="monstersError" class="error">{{ monstersError }}</div>
-      <div v-else-if="!monsters || monsters.length === 0" class="empty">
+      <div
+        v-if="monstersLoading"
+        class="loading"
+      >
+        載入怪物中...
+      </div>
+      <div
+        v-else-if="monstersError"
+        class="error"
+      >
+        {{ monstersError }}
+      </div>
+      <div
+        v-else-if="!monsters || monsters.length === 0"
+        class="empty"
+      >
         <p>還沒有怪物。創建你的第一個怪物吧！</p>
       </div>
-      <div v-else class="monsters-grid">
-        <div v-for="monster in monsters" :key="monster.id" class="monster-card" @click="goToMonster(monster.id)">
-          <div v-if="monster.imageUrl" class="monster-image">
-            <img :src="monster.imageUrl" :alt="monster.name" />
+      <div
+        v-else
+        class="monsters-grid"
+      >
+        <div
+          v-for="monster in monsters"
+          :key="monster.id"
+          class="monster-card"
+          @click="goToMonster(monster.id)"
+        >
+          <div
+            v-if="monster.imageUrl"
+            class="monster-image"
+          >
+            <img
+              :src="monster.imageUrl"
+              :alt="monster.name"
+            >
           </div>
           <div class="monster-info">
             <h3>{{ monster.name }}</h3>
             <div class="monster-meta">
-              <span v-if="monster.type" class="meta-item">{{ monster.type }}</span>
-              <span v-if="monster.size" class="meta-item">{{ monster.size }}</span>
-              <span v-if="monster.challengeRating" class="meta-item">CR {{ monster.challengeRating }}</span>
+              <span
+                v-if="monster.type"
+                class="meta-item"
+              >{{ monster.type }}</span>
+              <span
+                v-if="monster.size"
+                class="meta-item"
+              >{{ monster.size }}</span>
+              <span
+                v-if="monster.challengeRating"
+                class="meta-item"
+              >CR {{ monster.challengeRating }}</span>
             </div>
-            <p v-if="monster.description" class="monster-description">{{ truncate(monster.description, 100) }}</p>
+            <p
+              v-if="monster.description"
+              class="monster-description"
+            >
+              {{ truncate(monster.description, 100) }}
+            </p>
             <div class="monster-stats">
               <span v-if="monster.armorClass !== null">AC: {{ monster.armorClass }}</span>
               <span v-if="monster.hitPoints !== null">HP: {{ monster.hitPoints }}</span>
@@ -37,8 +101,15 @@
       </div>
 
       <!-- Create Monster Modal -->
-      <div v-if="showCreateModal" class="modal-overlay" @click="showCreateModal = false">
-        <div class="modal" @click.stop>
+      <div
+        v-if="showCreateModal"
+        class="modal-overlay"
+        @click="showCreateModal = false"
+      >
+        <div
+          class="modal"
+          @click.stop
+        >
           <h2>新建怪物</h2>
           <form @submit.prevent="handleCreate">
             <div class="form-group">
@@ -49,7 +120,7 @@
                 type="text"
                 required
                 placeholder="怪物名稱"
-              />
+              >
             </div>
             <div class="form-group">
               <label for="monster-description">描述</label>
@@ -58,7 +129,7 @@
                 v-model="createForm.description"
                 placeholder="怪物描述"
                 rows="4"
-              ></textarea>
+              />
             </div>
             <div class="form-row">
               <div class="form-group">
@@ -68,7 +139,7 @@
                   v-model="createForm.type"
                   type="text"
                   placeholder="例如：Beast, Undead"
-                />
+                >
               </div>
               <div class="form-group">
                 <label for="monster-size">體型</label>
@@ -77,7 +148,7 @@
                   v-model="createForm.size"
                   type="text"
                   placeholder="例如：Medium, Large"
-                />
+                >
               </div>
               <div class="form-group">
                 <label for="monster-cr">挑戰等級</label>
@@ -86,7 +157,7 @@
                   v-model="createForm.challengeRating"
                   type="text"
                   placeholder="例如：1/4, 1, 5"
-                />
+                >
               </div>
             </div>
             <div class="form-row">
@@ -97,17 +168,17 @@
                   v-model.number="createForm.armorClass"
                   type="number"
                   min="0"
-                />
+                >
               </div>
-            <div class="form-group">
-              <label for="monster-hp">生命值</label>
-              <input
-                id="monster-hp"
-                v-model.number="createForm.hitPoints"
-                type="number"
-                min="1"
-              />
-            </div>
+              <div class="form-group">
+                <label for="monster-hp">生命值</label>
+                <input
+                  id="monster-hp"
+                  v-model.number="createForm.hitPoints"
+                  type="number"
+                  min="1"
+                >
+              </div>
             </div>
             <div class="form-group">
               <label for="monster-image">圖片</label>
@@ -115,20 +186,45 @@
                 id="monster-image"
                 type="file"
                 accept="image/*"
-                @change="handleImageUpload"
                 class="file-input"
-              />
-              <div v-if="uploadingImage" class="upload-status">上傳中...</div>
-              <div v-if="createForm.imageUrl" class="image-preview">
-                <img :src="createForm.imageUrl" alt="Preview" />
-                <button type="button" @click="createForm.imageUrl = ''" class="btn-remove-image">移除</button>
+                @change="handleImageUpload"
+              >
+              <div
+                v-if="uploadingImage"
+                class="upload-status"
+              >
+                上傳中...
+              </div>
+              <div
+                v-if="createForm.imageUrl"
+                class="image-preview"
+              >
+                <img
+                  :src="createForm.imageUrl"
+                  alt="Preview"
+                >
+                <button
+                  type="button"
+                  class="btn-remove-image"
+                  @click="createForm.imageUrl = ''"
+                >
+                  移除
+                </button>
               </div>
             </div>
             <div class="form-actions">
-              <button type="button" @click="showCreateModal = false" class="btn btn-secondary">
+              <button
+                type="button"
+                class="btn btn-secondary"
+                @click="showCreateModal = false"
+              >
                 取消
               </button>
-              <button type="submit" class="btn btn-primary" :disabled="creating">
+              <button
+                type="submit"
+                class="btn btn-primary"
+                :disabled="creating"
+              >
                 {{ creating ? '創建中...' : '創建' }}
               </button>
             </div>

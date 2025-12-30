@@ -8,9 +8,9 @@
     >
       <span class="faction-name">{{ faction.name }}</span>
       <button
-        @click.stop="$emit('createChild', faction.id)"
         class="btn-add-child"
         title="建立子派系"
+        @click.stop="$emit('createChild', faction.id)"
       >
         +
       </button>

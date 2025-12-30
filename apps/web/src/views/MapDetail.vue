@@ -1,30 +1,82 @@
 <template>
   <div class="map-detail">
-    <div v-if="loading" class="loading">載入中...</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
-    <div v-else-if="map" class="content">
+    <div
+      v-if="loading"
+      class="loading"
+    >
+      載入中...
+    </div>
+    <div
+      v-else-if="error"
+      class="error"
+    >
+      {{ error }}
+    </div>
+    <div
+      v-else-if="map"
+      class="content"
+    >
       <div class="header">
-        <button @click="goBack" class="btn btn-secondary">← 返回</button>
+        <button
+          class="btn btn-secondary"
+          @click="goBack"
+        >
+          ← 返回
+        </button>
         <div class="actions">
-          <button @click="showEditModal = true" class="btn btn-primary">編輯地圖</button>
-          <button @click="showAddLayerModal = true" class="btn btn-primary">+ 新增圖層</button>
-          <button @click="showAddMarkerModal = true" class="btn btn-primary">+ 添加標記</button>
+          <template v-if="isDmMode">
+            <button
+              class="btn btn-secondary"
+              @click="showImportModal = true"
+            >
+              匯入 Excel
+            </button>
+            <button
+              class="btn btn-secondary"
+              @click="handleExport"
+            >
+              匯出 Excel
+            </button>
+          </template>
+          <button
+            class="btn btn-primary"
+            @click="showEditModal = true"
+          >
+            編輯地圖
+          </button>
+          <button
+            class="btn btn-primary"
+            @click="showAddLayerModal = true"
+          >
+            + 新增圖層
+          </button>
+          <button
+            class="btn btn-primary"
+            @click="showAddMarkerModal = true"
+          >
+            + 添加標記
+          </button>
         </div>
       </div>
 
       <div class="map-info">
         <h1>{{ map.name }}</h1>
-        <p v-if="map.description" class="description">{{ map.description }}</p>
+        <p
+          v-if="map.description"
+          class="description"
+        >
+          {{ map.description }}
+        </p>
       </div>
 
       <!-- Map Canvas -->
       <div class="map-canvas-container">
         <div
           v-if="map.imageUrl"
+          ref="canvasRef"
           class="map-canvas"
           :style="{ backgroundImage: `url(${map.imageUrl})` }"
           @click="handleCanvasClick"
-          ref="canvasRef"
         >
           <!-- Map Markers -->
           <div
@@ -36,17 +88,29 @@
               top: `${(marker.dataJson as any).y}%`,
               backgroundColor: (marker.dataJson as any).color || '#e74c3c',
             }"
-            @click.stop="selectMarker(marker.id)"
             :class="{ selected: selectedMarkerId === marker.id }"
+            @click.stop="selectMarker(marker.id)"
           >
-            <span v-if="(marker.dataJson as any).icon" class="marker-icon">
+            <span
+              v-if="(marker.dataJson as any).icon"
+              class="marker-icon"
+            >
               {{ (marker.dataJson as any).icon }}
             </span>
-            <div v-if="selectedMarkerId === marker.id" class="marker-tooltip">
-              <div v-if="(marker.dataJson as any).note" class="marker-note">
+            <div
+              v-if="selectedMarkerId === marker.id"
+              class="marker-tooltip"
+            >
+              <div
+                v-if="(marker.dataJson as any).note"
+                class="marker-note"
+              >
                 {{ (marker.dataJson as any).note }}
               </div>
-              <button @click="handleDeleteMarker(marker.id)" class="btn-delete-marker">
+              <button
+                class="btn-delete-marker"
+                @click="handleDeleteMarker(marker.id)"
+              >
                 刪除
               </button>
             </div>
@@ -60,18 +124,28 @@
               left: `${location.x}%`,
               top: `${location.y}%`,
             }"
-            @click.stop="goToLocation(location.id)"
             :title="location.name"
+            @click.stop="goToLocation(location.id)"
           >
-            <div class="location-marker" :class="`location-type-${location.type}`">
+            <div
+              class="location-marker"
+              :class="`location-type-${location.type}`"
+            >
               <span class="location-marker-icon">{{ getLocationIcon(location.type) }}</span>
             </div>
-            <div class="location-label">{{ location.name }}</div>
+            <div class="location-label">
+              {{ location.name }}
+            </div>
           </div>
         </div>
-        <div v-else class="map-placeholder">
+        <div
+          v-else
+          class="map-placeholder"
+        >
           <p>尚未上傳地圖圖片</p>
-          <p class="hint">請在編輯地圖時添加圖片 URL</p>
+          <p class="hint">
+            請在編輯地圖時添加圖片 URL
+          </p>
         </div>
       </div>
 
@@ -79,14 +153,36 @@
       <div class="locations-section">
         <div class="section-header">
           <h2>地點列表</h2>
-          <button @click="showAddLocationModal = true" class="btn btn-primary">+ 新增地點</button>
+          <button
+            v-if="isDmMode"
+            class="btn btn-primary"
+            @click="showAddLocationModal = true"
+          >
+            + 新增地點
+          </button>
         </div>
-        <div v-if="locationsLoading" class="loading">載入地點中...</div>
-        <div v-else-if="locationsError" class="error">{{ locationsError }}</div>
-        <div v-else-if="!locations || locations.length === 0" class="empty">
+        <div
+          v-if="locationsLoading"
+          class="loading"
+        >
+          載入地點中...
+        </div>
+        <div
+          v-else-if="locationsError"
+          class="error"
+        >
+          {{ locationsError }}
+        </div>
+        <div
+          v-else-if="!locations || locations.length === 0"
+          class="empty"
+        >
           <p>還沒有地點。點擊地圖或新增按鈕來添加地點！</p>
         </div>
-        <div v-else class="locations-list">
+        <div
+          v-else
+          class="locations-list"
+        >
           <div
             v-for="location in locations"
             :key="location.id"
@@ -104,15 +200,29 @@
                 >
                   NPC: {{ location.npc.name }}
                 </span>
-                <span v-if="location.items && location.items.length > 0" class="location-items-count">
+                <span
+                  v-if="location.items && location.items.length > 0"
+                  class="location-items-count"
+                >
                   {{ location.items.length }} 項物品
-                  <span v-if="location.items.length > 0" class="location-items-price">
+                  <span
+                    v-if="location.items.length > 0"
+                    class="location-items-price"
+                  >
                     (總價: {{ getTotalShopPrice(location.items) }} GP)
                   </span>
                 </span>
               </div>
-              <p v-if="location.description" class="location-description">{{ location.description }}</p>
-              <div v-if="location.items && location.items.length > 0" class="shop-items-preview">
+              <p
+                v-if="location.description"
+                class="location-description"
+              >
+                {{ location.description }}
+              </p>
+              <div
+                v-if="location.items && location.items.length > 0"
+                class="shop-items-preview"
+              >
                 <div 
                   v-for="item in location.items.slice(0, 3)" 
                   :key="item.id" 
@@ -124,12 +234,20 @@
                     {{ item.price !== null ? `${item.price} GP` : (item.item?.value ? `${item.item.value} GP` : '未設定') }}
                   </span>
                 </div>
-                <div v-if="location.items.length > 3" class="more-items">
+                <div
+                  v-if="location.items.length > 3"
+                  class="more-items"
+                >
                   還有 {{ location.items.length - 3 }} 項物品...
                 </div>
               </div>
             </div>
-            <button @click.stop="goToLocation(location.id)" class="btn btn-secondary">查看</button>
+            <button
+              class="btn btn-secondary"
+              @click.stop="goToLocation(location.id)"
+            >
+              查看
+            </button>
           </div>
         </div>
       </div>
@@ -139,12 +257,23 @@
       <div class="layers-section">
         <div class="section-header">
           <h2>圖層列表</h2>
-          <button @click="showAddLayerModal = true" class="btn btn-primary">+ 新增圖層</button>
+          <button
+            class="btn btn-primary"
+            @click="showAddLayerModal = true"
+          >
+            + 新增圖層
+          </button>
         </div>
-        <div v-if="!map.layers || map.layers.length === 0" class="empty">
+        <div
+          v-if="!map.layers || map.layers.length === 0"
+          class="empty"
+        >
           <p>還沒有圖層。點擊新增按鈕來添加圖層！</p>
         </div>
-        <div v-else class="layers-list">
+        <div
+          v-else
+          class="layers-list"
+        >
           <div
             v-for="layer in map.layers"
             :key="layer.id"
@@ -158,8 +287,18 @@
               </div>
             </div>
             <div class="layer-actions">
-              <button @click="handleEditLayer(layer)" class="btn btn-secondary">編輯</button>
-              <button @click="handleDeleteLayer(layer.id)" class="btn-remove">刪除</button>
+              <button
+                class="btn btn-secondary"
+                @click="handleEditLayer(layer)"
+              >
+                編輯
+              </button>
+              <button
+                class="btn-remove"
+                @click="handleDeleteLayer(layer.id)"
+              >
+                刪除
+              </button>
             </div>
           </div>
         </div>
@@ -169,12 +308,23 @@
       <div class="markers-section">
         <div class="section-header">
           <h2>標記列表</h2>
-          <button @click="showAddMarkerModal = true" class="btn btn-primary">+ 添加標記</button>
+          <button
+            class="btn btn-primary"
+            @click="showAddMarkerModal = true"
+          >
+            + 添加標記
+          </button>
         </div>
-        <div v-if="!map.markers || map.markers.length === 0" class="empty">
+        <div
+          v-if="!map.markers || map.markers.length === 0"
+          class="empty"
+        >
           <p>還沒有標記。點擊地圖添加標記！</p>
         </div>
-        <div v-else class="markers-list">
+        <div
+          v-else
+          class="markers-list"
+        >
           <div
             v-for="marker in map.markers"
             :key="marker.id"
@@ -194,8 +344,8 @@
               </span>
             </div>
             <button
-              @click.stop="handleDeleteMarker(marker.id)"
               class="btn-remove"
+              @click.stop="handleDeleteMarker(marker.id)"
             >
               刪除
             </button>
@@ -205,8 +355,15 @@
     </div>
 
     <!-- Add Location Modal -->
-    <div v-if="showAddLocationModal && map" class="modal-overlay" @click="showAddLocationModal = false">
-      <div class="modal" @click.stop>
+    <div
+      v-if="showAddLocationModal && map"
+      class="modal-overlay"
+      @click="showAddLocationModal = false"
+    >
+      <div
+        class="modal"
+        @click.stop
+      >
         <h2>新增地點</h2>
         <form @submit.prevent="handleAddLocation">
           <div class="form-group">
@@ -217,7 +374,7 @@
               type="text"
               required
               placeholder="地點名稱"
-            />
+            >
           </div>
           <div class="form-group">
             <label for="location-description">描述</label>
@@ -226,29 +383,64 @@
               v-model="locationForm.description"
               placeholder="地點描述"
               rows="3"
-            ></textarea>
+            />
           </div>
           <div class="form-group">
             <label for="location-type">屬性 *</label>
-            <select id="location-type" v-model="locationForm.type" required>
-              <option value="general_building">一般建築</option>
-              <option value="functional_building">功能建築</option>
-              <option value="shop">商店</option>
-              <option value="tavern">酒館</option>
-              <option value="inn">旅店</option>
-              <option value="temple">神殿</option>
-              <option value="guild">公會</option>
-              <option value="residence">住宅</option>
-              <option value="dungeon">地牢</option>
-              <option value="landmark">地標</option>
-              <option value="other">其他</option>
+            <select
+              id="location-type"
+              v-model="locationForm.type"
+              required
+            >
+              <option value="general_building">
+                一般建築
+              </option>
+              <option value="functional_building">
+                功能建築
+              </option>
+              <option value="shop">
+                商店
+              </option>
+              <option value="tavern">
+                酒館
+              </option>
+              <option value="inn">
+                旅店
+              </option>
+              <option value="temple">
+                神殿
+              </option>
+              <option value="guild">
+                公會
+              </option>
+              <option value="residence">
+                住宅
+              </option>
+              <option value="dungeon">
+                地牢
+              </option>
+              <option value="landmark">
+                地標
+              </option>
+              <option value="other">
+                其他
+              </option>
             </select>
           </div>
           <div class="form-group">
             <label for="location-npc">關聯 NPC</label>
-            <select id="location-npc" v-model="locationForm.npcId">
-              <option :value="null">無</option>
-              <option v-for="npc in npcs" :key="npc.id" :value="npc.id">
+            <select
+              id="location-npc"
+              v-model="locationForm.npcId"
+            >
+              <option :value="null">
+                無
+              </option>
+              <option
+                v-for="npc in npcs"
+                :key="npc.id"
+                :value="npc.id"
+              >
                 {{ npc.name }} <span v-if="npc.alias">({{ npc.alias }})</span>
               </option>
             </select>
@@ -263,7 +455,7 @@
                 min="0"
                 max="100"
                 step="0.1"
-              />
+              >
             </div>
             <div class="form-group">
               <label for="location-y">Y 位置 (0-100)</label>
@@ -274,14 +466,34 @@
                 min="0"
                 max="100"
                 step="0.1"
-              />
+              >
             </div>
           </div>
+          <div
+            v-if="isDmMode"
+            class="form-group"
+          >
+            <label>
+              <input
+                v-model="locationForm.isVisible"
+                type="checkbox"
+              >
+              對玩家可見
+            </label>
+          </div>
           <div class="form-actions">
-            <button type="button" @click="showAddLocationModal = false" class="btn btn-secondary">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="showAddLocationModal = false"
+            >
               取消
             </button>
-            <button type="submit" class="btn btn-primary" :disabled="addingLocation">
+            <button
+              type="submit"
+              class="btn btn-primary"
+              :disabled="addingLocation"
+            >
               {{ addingLocation ? '新增中...' : '新增' }}
             </button>
           </div>
@@ -290,8 +502,15 @@
     </div>
 
     <!-- Edit Map Modal -->
-    <div v-if="showEditModal && map" class="modal-overlay" @click="showEditModal = false">
-      <div class="modal" @click.stop>
+    <div
+      v-if="showEditModal && map"
+      class="modal-overlay"
+      @click="showEditModal = false"
+    >
+      <div
+        class="modal"
+        @click.stop
+      >
         <h2>編輯地圖</h2>
         <form @submit.prevent="handleUpdate">
           <div class="form-group">
@@ -302,7 +521,7 @@
               type="text"
               required
               placeholder="地圖名稱"
-            />
+            >
           </div>
           <div class="form-group">
             <label for="edit-description">描述</label>
@@ -311,7 +530,7 @@
               v-model="editForm.description"
               placeholder="地圖描述"
               rows="3"
-            ></textarea>
+            />
           </div>
           <div class="form-group">
             <label for="edit-image-url">圖片 URL</label>
@@ -320,13 +539,21 @@
               v-model="editForm.imageUrl"
               type="url"
               placeholder="https://example.com/image.jpg"
-            />
+            >
           </div>
           <div class="form-actions">
-            <button type="button" @click="showEditModal = false" class="btn btn-secondary">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="showEditModal = false"
+            >
               取消
             </button>
-            <button type="submit" class="btn btn-primary" :disabled="updating">
+            <button
+              type="submit"
+              class="btn btn-primary"
+              :disabled="updating"
+            >
               {{ updating ? '更新中...' : '更新' }}
             </button>
           </div>
@@ -336,8 +563,15 @@
 
 
     <!-- Add Layer Modal -->
-    <div v-if="showAddLayerModal && map" class="modal-overlay" @click="showAddLayerModal = false">
-      <div class="modal" @click.stop>
+    <div
+      v-if="showAddLayerModal && map"
+      class="modal-overlay"
+      @click="showAddLayerModal = false"
+    >
+      <div
+        class="modal"
+        @click.stop
+      >
         <h2>新增圖層</h2>
         <form @submit.prevent="handleAddLayer">
           <div class="form-group">
@@ -348,7 +582,7 @@
               type="text"
               required
               placeholder="圖層名稱"
-            />
+            >
           </div>
           <div class="form-row">
             <div class="form-group">
@@ -358,7 +592,7 @@
                 v-model.number="layerForm.sortOrder"
                 type="number"
                 min="0"
-              />
+              >
             </div>
             <div class="form-group">
               <label for="layer-opacity">透明度 (0-1)</label>
@@ -369,14 +603,22 @@
                 min="0"
                 max="1"
                 step="0.1"
-              />
+              >
             </div>
           </div>
           <div class="form-actions">
-            <button type="button" @click="showAddLayerModal = false" class="btn btn-secondary">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="showAddLayerModal = false"
+            >
               取消
             </button>
-            <button type="submit" class="btn btn-primary" :disabled="addingLayer">
+            <button
+              type="submit"
+              class="btn btn-primary"
+              :disabled="addingLayer"
+            >
               {{ addingLayer ? '新增中...' : '新增' }}
             </button>
           </div>
@@ -385,8 +627,15 @@
     </div>
 
     <!-- Edit Layer Modal -->
-    <div v-if="showEditLayerModal && editingLayer" class="modal-overlay" @click="showEditLayerModal = false">
-      <div class="modal" @click.stop>
+    <div
+      v-if="showEditLayerModal && editingLayer"
+      class="modal-overlay"
+      @click="showEditLayerModal = false"
+    >
+      <div
+        class="modal"
+        @click.stop
+      >
         <h2>編輯圖層</h2>
         <form @submit.prevent="handleUpdateLayer">
           <div class="form-group">
@@ -397,7 +646,7 @@
               type="text"
               required
               placeholder="圖層名稱"
-            />
+            >
           </div>
           <div class="form-row">
             <div class="form-group">
@@ -407,7 +656,7 @@
                 v-model.number="editLayerForm.sortOrder"
                 type="number"
                 min="0"
-              />
+              >
             </div>
             <div class="form-group">
               <label for="edit-layer-opacity">透明度 (0-1)</label>
@@ -418,14 +667,22 @@
                 min="0"
                 max="1"
                 step="0.1"
-              />
+              >
             </div>
           </div>
           <div class="form-actions">
-            <button type="button" @click="showEditLayerModal = false" class="btn btn-secondary">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="showEditLayerModal = false"
+            >
               取消
             </button>
-            <button type="submit" class="btn btn-primary" :disabled="updatingLayer">
+            <button
+              type="submit"
+              class="btn btn-primary"
+              :disabled="updatingLayer"
+            >
               {{ updatingLayer ? '更新中...' : '更新' }}
             </button>
           </div>
@@ -433,9 +690,55 @@
       </div>
     </div>
 
+    <!-- Import Modal -->
+    <div
+      v-if="showImportModal"
+      class="modal-overlay"
+      @click="showImportModal = false"
+    >
+      <div
+        class="modal"
+        @click.stop
+      >
+        <h2>匯入地點 (Excel)</h2>
+        <p class="hint">
+          Excel 欄位: Name, Description, Type, X, Y, Visible (TRUE/FALSE)
+        </p>
+        <div class="form-group">
+          <input
+            type="file"
+            accept=".xlsx, .xls"
+            @change="handleFileChange"
+          >
+        </div>
+        <div class="form-actions">
+          <button
+            class="btn btn-secondary"
+            @click="showImportModal = false"
+          >
+            取消
+          </button>
+          <button
+            class="btn btn-primary"
+            :disabled="!importFile || importing"
+            @click="handleImport"
+          >
+            {{ importing ? '匯入中...' : '匯入' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Add Marker Modal -->
-    <div v-if="showAddMarkerModal && map" class="modal-overlay" @click="showAddMarkerModal = false">
-      <div class="modal" @click.stop>
+    <div
+      v-if="showAddMarkerModal && map"
+      class="modal-overlay"
+      @click="showAddMarkerModal = false"
+    >
+      <div
+        class="modal"
+        @click.stop
+      >
         <h2>添加標記</h2>
         <form @submit.prevent="handleAddMarker">
           <div class="form-group">
@@ -448,7 +751,7 @@
               max="100"
               step="0.1"
               required
-            />
+            >
           </div>
           <div class="form-group">
             <label for="marker-y">Y 位置 (%) *</label>
@@ -460,7 +763,7 @@
               max="100"
               step="0.1"
               required
-            />
+            >
           </div>
           <div class="form-group">
             <label for="marker-color">顏色</label>
@@ -468,7 +771,7 @@
               id="marker-color"
               v-model="markerForm.color"
               type="color"
-            />
+            >
           </div>
           <div class="form-group">
             <label for="marker-icon">圖標</label>
@@ -477,7 +780,7 @@
               v-model="markerForm.icon"
               type="text"
               placeholder="例如: 📍, ⚔️, 🏰"
-            />
+            >
           </div>
           <div class="form-group">
             <label for="marker-note">備註</label>
@@ -486,7 +789,7 @@
               v-model="markerForm.note"
               placeholder="標記備註"
               rows="3"
-            ></textarea>
+            />
           </div>
           <div class="form-group">
             <label for="linked-entity-type">連結實體類型</label>
@@ -494,20 +797,35 @@
               id="linked-entity-type"
               v-model="markerForm.linkedEntityType"
             >
-              <option :value="null">無</option>
-              <option value="npc">NPC</option>
-              <option value="pc">PC</option>
-              <option value="faction">派系</option>
-              <option value="session">會話</option>
+              <option :value="null">
+                無
+              </option>
+              <option value="npc">
+                NPC
+              </option>
+              <option value="pc">
+                PC
+              </option>
+              <option value="faction">
+                派系
+              </option>
+              <option value="session">
+                會話
+              </option>
             </select>
           </div>
-          <div v-if="markerForm.linkedEntityType === 'npc'" class="form-group">
+          <div
+            v-if="markerForm.linkedEntityType === 'npc'"
+            class="form-group"
+          >
             <label for="linked-npc">選擇 NPC</label>
             <select
               id="linked-npc"
               v-model="markerForm.linkedEntityId"
             >
-              <option :value="null">選擇 NPC</option>
+              <option :value="null">
+                選擇 NPC
+              </option>
               <option
                 v-for="npc in npcs"
                 :key="npc.id"
@@ -518,10 +836,18 @@
             </select>
           </div>
           <div class="form-actions">
-            <button type="button" @click="showAddMarkerModal = false" class="btn btn-secondary">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="showAddMarkerModal = false"
+            >
               取消
             </button>
-            <button type="submit" class="btn btn-primary" :disabled="addingMarker">
+            <button
+              type="submit"
+              class="btn btn-primary"
+              :disabled="addingMarker"
+            >
               {{ addingMarker ? '添加中...' : '添加' }}
             </button>
           </div>
@@ -532,13 +858,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { api } from '../services/api';
-import type { Map, UpdateMapSchema, CreateMapMarkerSchema, NPC, Location, CreateLocationSchema, LocationItem, CreateMapSchema, CreateMapLayerSchema, UpdateMapLayerSchema, MapLayer } from '@dnd/shared';
+import { useDmMode } from '../composables/useDmMode';
+import type { Map, UpdateMapSchema, CreateMapMarkerSchema, NPC, Location, CreateLocationSchema, CreateMapLayerSchema, UpdateMapLayerSchema, MapLayer } from '@dnd/shared';
 
 const router = useRouter();
 const route = useRoute();
+const { isDmMode } = useDmMode();
 
 const map = ref<Map | null>(null);
 const npcs = ref<NPC[]>([]);
@@ -552,6 +880,9 @@ const showAddMarkerModal = ref(false);
 const showAddLocationModal = ref(false);
 const showAddLayerModal = ref(false);
 const showEditLayerModal = ref(false);
+const showImportModal = ref(false);
+const importFile = ref<File | null>(null);
+const importing = ref(false);
 const updating = ref(false);
 const addingMarker = ref(false);
 const addingLocation = ref(false);
@@ -577,13 +908,14 @@ const markerForm = ref({
   linkedEntityId: null as string | null,
 });
 
-const locationForm = ref<CreateLocationSchema>({
+const locationForm = ref<CreateLocationSchema & { isVisible?: boolean }>({
   name: '',
   description: '',
   type: 'general_building',
   npcId: null,
   x: 50,
   y: 50,
+  isVisible: false,
 });
 
 
@@ -632,13 +964,22 @@ const fetchLocations = async () => {
   locationsLoading.value = true;
   locationsError.value = null;
   try {
-    locations.value = await api.getMapLocations(map.value.id);
+    // Manually fetch with query param since typed api client might not support it yet
+    const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/maps/${map.value.id}/locations?dmMode=${isDmMode.value}`);
+    if (!response.ok) throw new Error('Failed to fetch locations');
+    locations.value = await response.json();
   } catch (err) {
     locationsError.value = err instanceof Error ? err.message : '載入地點失敗';
   } finally {
     locationsLoading.value = false;
   }
 };
+
+watch(isDmMode, () => {
+  if (map.value) {
+    fetchLocations();
+  }
+});
 
 const handleUpdate = async () => {
   if (!map.value || !editForm.value.name?.trim()) return;
@@ -734,6 +1075,8 @@ const handleAddLocation = async () => {
 
   addingLocation.value = true;
   try {
+    // Need to cast to any or update schema if types were available, but here we just send it.
+    // The API expects 'isVisible' in body.
     const newLocation = await api.createLocation(map.value.id, locationForm.value);
     locations.value.push(newLocation);
     showAddLocationModal.value = false;
@@ -744,6 +1087,7 @@ const handleAddLocation = async () => {
       npcId: null,
       x: 50,
       y: 50,
+      isVisible: false,
     };
   } catch (err) {
     locationsError.value = err instanceof Error ? err.message : '新增地點失敗';
@@ -877,6 +1221,44 @@ const handleDeleteLayer = async (layerId: string) => {
   }
 };
 
+const handleFileChange = (event: Event) => {
+  const target = event.target as HTMLInputElement;
+  if (target.files && target.files.length > 0) {
+    importFile.value = target.files[0];
+  }
+};
+
+const handleImport = async () => {
+  if (!map.value || !importFile.value) return;
+
+  importing.value = true;
+  try {
+    const formData = new FormData();
+    formData.append('file', importFile.value);
+
+    const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/maps/${map.value.id}/import-locations`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) throw new Error('Import failed');
+
+    const result = await response.json();
+    alert(result.message);
+    showImportModal.value = false;
+    fetchLocations();
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : '匯入失敗';
+  } finally {
+    importing.value = false;
+  }
+};
+
+const handleExport = () => {
+  if (!map.value) return;
+  const url = `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/maps/${map.value.id}/export-locations`;
+  window.open(url, '_blank');
+};
 
 const goBack = () => {
   if (map.value) {
@@ -1466,4 +1848,3 @@ onMounted(() => {
   gap: 0.5rem;
 }
 </style>
-

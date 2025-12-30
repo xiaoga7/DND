@@ -1,26 +1,76 @@
 <template>
   <div class="pcs-list">
-    <div v-if="loading" class="loading">載入中...</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
-    <div v-else class="content">
+    <div
+      v-if="loading"
+      class="loading"
+    >
+      載入中...
+    </div>
+    <div
+      v-else-if="error"
+      class="error"
+    >
+      {{ error }}
+    </div>
+    <div
+      v-else
+      class="content"
+    >
       <div class="header">
-        <button @click="goBack" class="btn btn-secondary">← 返回世界</button>
-        <button @click="showCreateModal = true" class="btn btn-primary">+ 新建角色</button>
+        <button
+          class="btn btn-secondary"
+          @click="goBack"
+        >
+          ← 返回世界
+        </button>
+        <button
+          class="btn btn-primary"
+          @click="showCreateModal = true"
+        >
+          + 新建角色
+        </button>
       </div>
 
       <h1>角色列表</h1>
 
-      <div v-if="pcsLoading" class="loading">載入角色中...</div>
-      <div v-else-if="pcsError" class="error">{{ pcsError }}</div>
-      <div v-else-if="!pcs || pcs.length === 0" class="empty">
+      <div
+        v-if="pcsLoading"
+        class="loading"
+      >
+        載入角色中...
+      </div>
+      <div
+        v-else-if="pcsError"
+        class="error"
+      >
+        {{ pcsError }}
+      </div>
+      <div
+        v-else-if="!pcs || pcs.length === 0"
+        class="empty"
+      >
         <p>還沒有角色。創建你的第一個角色吧！</p>
       </div>
-      <div v-else class="pcs-grid">
-        <div v-for="pc in pcs" :key="pc.id" class="pc-card" @click="goToPC(pc.id)">
+      <div
+        v-else
+        class="pcs-grid"
+      >
+        <div
+          v-for="pc in pcs"
+          :key="pc.id"
+          class="pc-card"
+          @click="goToPC(pc.id)"
+        >
           <h3>{{ pc.name }}</h3>
           <div class="pc-info">
-            <span v-if="pc.race" class="info-item">{{ pc.race }}</span>
-            <span v-if="pc.class" class="info-item">{{ pc.class }}</span>
+            <span
+              v-if="pc.race"
+              class="info-item"
+            >{{ pc.race }}</span>
+            <span
+              v-if="pc.class"
+              class="info-item"
+            >{{ pc.class }}</span>
             <span class="info-item">等級 {{ pc.level }}</span>
           </div>
           <div class="pc-stats">
@@ -37,8 +87,15 @@
       </div>
 
       <!-- Create PC Modal -->
-      <div v-if="showCreateModal" class="modal-overlay" @click="showCreateModal = false">
-        <div class="modal" @click.stop>
+      <div
+        v-if="showCreateModal"
+        class="modal-overlay"
+        @click="showCreateModal = false"
+      >
+        <div
+          class="modal"
+          @click.stop
+        >
           <h2>創建新角色</h2>
           <form @submit.prevent="handleCreate">
             <div class="form-group">
@@ -49,23 +106,41 @@
                 type="text"
                 required
                 placeholder="角色名稱"
-              />
+              >
             </div>
             <div class="form-row">
               <div class="form-group">
                 <label for="race">種族</label>
-                <select id="race" v-model="createForm.race">
-                  <option value="">選擇種族</option>
-                  <option v-for="race in races" :key="race.key" :value="race.key">
+                <select
+                  id="race"
+                  v-model="createForm.race"
+                >
+                  <option value="">
+                    選擇種族
+                  </option>
+                  <option
+                    v-for="race in races"
+                    :key="race.key"
+                    :value="race.key"
+                  >
                     {{ race.name }}
                   </option>
                 </select>
               </div>
               <div class="form-group">
                 <label for="class">職業</label>
-                <select id="class" v-model="createForm.class">
-                  <option value="">選擇職業</option>
-                  <option v-for="cls in classes" :key="cls.key" :value="cls.key">
+                <select
+                  id="class"
+                  v-model="createForm.class"
+                >
+                  <option value="">
+                    選擇職業
+                  </option>
+                  <option
+                    v-for="cls in classes"
+                    :key="cls.key"
+                    :value="cls.key"
+                  >
                     {{ cls.name }}
                   </option>
                 </select>
@@ -79,7 +154,7 @@
                   min="1"
                   max="20"
                   required
-                />
+                >
               </div>
             </div>
             <div class="form-row">
@@ -91,7 +166,7 @@
                   type="number"
                   min="1"
                   required
-                />
+                >
               </div>
               <div class="form-group">
                 <label for="ac">護甲等級 (AC)</label>
@@ -101,7 +176,7 @@
                   type="number"
                   min="0"
                   required
-                />
+                >
               </div>
               <div class="form-group">
                 <label for="speed">移動速度</label>
@@ -111,14 +186,22 @@
                   type="number"
                   min="0"
                   required
-                />
+                >
               </div>
             </div>
             <div class="form-actions">
-              <button type="button" @click="showCreateModal = false" class="btn btn-secondary">
+              <button
+                type="button"
+                class="btn btn-secondary"
+                @click="showCreateModal = false"
+              >
                 取消
               </button>
-              <button type="submit" class="btn btn-primary" :disabled="creating">
+              <button
+                type="submit"
+                class="btn btn-primary"
+                :disabled="creating"
+              >
                 {{ creating ? '創建中...' : '創建' }}
               </button>
             </div>

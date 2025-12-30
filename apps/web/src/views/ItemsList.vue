@@ -1,47 +1,122 @@
 <template>
   <div class="items-list">
-    <div v-if="loading" class="loading">載入中...</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
-    <div v-else class="content">
+    <div
+      v-if="loading"
+      class="loading"
+    >
+      載入中...
+    </div>
+    <div
+      v-else-if="error"
+      class="error"
+    >
+      {{ error }}
+    </div>
+    <div
+      v-else
+      class="content"
+    >
       <div class="header">
-        <button @click="goBack" class="btn btn-secondary">← 返回世界</button>
-        <button @click="showCreateModal = true" class="btn btn-primary">+ 新建物品</button>
+        <button
+          class="btn btn-secondary"
+          @click="goBack"
+        >
+          ← 返回世界
+        </button>
+        <button
+          class="btn btn-primary"
+          @click="showCreateModal = true"
+        >
+          + 新建物品
+        </button>
       </div>
 
       <h1>物品列表</h1>
 
-      <div v-if="itemsLoading" class="loading">載入物品中...</div>
-      <div v-else-if="itemsError" class="error">{{ itemsError }}</div>
-      <div v-else-if="!items || items.length === 0" class="empty">
+      <div
+        v-if="itemsLoading"
+        class="loading"
+      >
+        載入物品中...
+      </div>
+      <div
+        v-else-if="itemsError"
+        class="error"
+      >
+        {{ itemsError }}
+      </div>
+      <div
+        v-else-if="!items || items.length === 0"
+        class="empty"
+      >
         <p>還沒有物品。創建你的第一個物品吧！</p>
       </div>
-      <div v-else class="items-grid">
-        <div v-for="item in items" :key="item.id" class="item-card" @click="goToItem(item.id)">
-          <div v-if="item.imageUrl" class="item-image">
-            <img :src="item.imageUrl" :alt="item.name" />
+      <div
+        v-else
+        class="items-grid"
+      >
+        <div
+          v-for="item in items"
+          :key="item.id"
+          class="item-card"
+          @click="goToItem(item.id)"
+        >
+          <div
+            v-if="item.imageUrl"
+            class="item-image"
+          >
+            <img
+              :src="item.imageUrl"
+              :alt="item.name"
+            >
           </div>
           <div class="item-info">
             <h3>{{ item.name }}</h3>
             <div class="item-meta">
-              <span v-if="item.type" class="meta-item">{{ item.type }}</span>
-              <span v-if="item.rarity" class="meta-item rarity" :class="`rarity-${item.rarity.toLowerCase()}`">
+              <span
+                v-if="item.type"
+                class="meta-item"
+              >{{ item.type }}</span>
+              <span
+                v-if="item.rarity"
+                class="meta-item rarity"
+                :class="`rarity-${item.rarity.toLowerCase()}`"
+              >
                 {{ item.rarity }}
               </span>
             </div>
-            <p v-if="item.description" class="item-description">{{ truncate(item.description, 100) }}</p>
+            <p
+              v-if="item.description"
+              class="item-description"
+            >
+              {{ truncate(item.description, 100) }}
+            </p>
             <div class="item-stats">
               <span v-if="item.value !== null">價值: {{ item.value }} GP</span>
               <span v-if="item.weight !== null">重量: {{ item.weight }} lb</span>
-              <span v-if="item.attunement" class="attunement-badge">需要同調</span>
-              <span v-if="item.cursed" class="cursed-badge">詛咒</span>
+              <span
+                v-if="item.attunement"
+                class="attunement-badge"
+              >需要同調</span>
+              <span
+                v-if="item.cursed"
+                class="cursed-badge"
+              >詛咒</span>
             </div>
           </div>
         </div>
       </div>
 
       <!-- Create Item Modal -->
-      <div v-if="showCreateModal" class="modal-overlay" @click="showCreateModal = false">
-        <div class="modal" @click.stop>
+      <div
+        v-if="showCreateModal"
+        class="modal-overlay"
+        @click="showCreateModal = false"
+      >
+        <div
+          class="modal"
+          @click.stop
+        >
           <h2>新建物品</h2>
           <form @submit.prevent="handleCreate">
             <div class="form-group">
@@ -52,7 +127,7 @@
                 type="text"
                 required
                 placeholder="物品名稱"
-              />
+              >
             </div>
             <div class="form-group">
               <label for="item-description">描述</label>
@@ -61,7 +136,7 @@
                 v-model="createForm.description"
                 placeholder="物品描述"
                 rows="4"
-              ></textarea>
+              />
             </div>
             <div class="form-row">
               <div class="form-group">
@@ -71,18 +146,35 @@
                   v-model="createForm.type"
                   type="text"
                   placeholder="例如：Weapon, Armor, Potion"
-                />
+                >
               </div>
               <div class="form-group">
                 <label for="item-rarity">稀有度</label>
-                <select id="item-rarity" v-model="createForm.rarity">
-                  <option value="">選擇稀有度</option>
-                  <option value="Common">普通</option>
-                  <option value="Uncommon">非普通</option>
-                  <option value="Rare">稀有</option>
-                  <option value="Very Rare">非常稀有</option>
-                  <option value="Legendary">傳奇</option>
-                  <option value="Artifact">神器</option>
+                <select
+                  id="item-rarity"
+                  v-model="createForm.rarity"
+                >
+                  <option value="">
+                    選擇稀有度
+                  </option>
+                  <option value="Common">
+                    普通
+                  </option>
+                  <option value="Uncommon">
+                    非普通
+                  </option>
+                  <option value="Rare">
+                    稀有
+                  </option>
+                  <option value="Very Rare">
+                    非常稀有
+                  </option>
+                  <option value="Legendary">
+                    傳奇
+                  </option>
+                  <option value="Artifact">
+                    神器
+                  </option>
                 </select>
               </div>
             </div>
@@ -94,7 +186,7 @@
                   v-model.number="createForm.value"
                   type="number"
                   min="0"
-                />
+                >
               </div>
               <div class="form-group">
                 <label for="item-weight">重量 (lb)</label>
@@ -104,7 +196,7 @@
                   type="number"
                   min="0"
                   step="0.1"
-                />
+                >
               </div>
             </div>
             <div class="form-row">
@@ -113,7 +205,7 @@
                   <input
                     v-model="createForm.attunement"
                     type="checkbox"
-                  />
+                  >
                   需要同調
                 </label>
               </div>
@@ -122,7 +214,7 @@
                   <input
                     v-model="createForm.cursed"
                     type="checkbox"
-                  />
+                  >
                   詛咒物品
                 </label>
               </div>
@@ -133,20 +225,45 @@
                 id="item-image"
                 type="file"
                 accept="image/*"
-                @change="handleImageUpload"
                 class="file-input"
-              />
-              <div v-if="uploadingImage" class="upload-status">上傳中...</div>
-              <div v-if="createForm.imageUrl" class="image-preview">
-                <img :src="createForm.imageUrl" alt="Preview" />
-                <button type="button" @click="createForm.imageUrl = ''" class="btn-remove-image">移除</button>
+                @change="handleImageUpload"
+              >
+              <div
+                v-if="uploadingImage"
+                class="upload-status"
+              >
+                上傳中...
+              </div>
+              <div
+                v-if="createForm.imageUrl"
+                class="image-preview"
+              >
+                <img
+                  :src="createForm.imageUrl"
+                  alt="Preview"
+                >
+                <button
+                  type="button"
+                  class="btn-remove-image"
+                  @click="createForm.imageUrl = ''"
+                >
+                  移除
+                </button>
               </div>
             </div>
             <div class="form-actions">
-              <button type="button" @click="showCreateModal = false" class="btn btn-secondary">
+              <button
+                type="button"
+                class="btn btn-secondary"
+                @click="showCreateModal = false"
+              >
                 取消
               </button>
-              <button type="submit" class="btn btn-primary" :disabled="creating">
+              <button
+                type="submit"
+                class="btn btn-primary"
+                :disabled="creating"
+              >
                 {{ creating ? '創建中...' : '創建' }}
               </button>
             </div>

@@ -1,16 +1,26 @@
 <template>
   <div class="world-header">
     <div class="world-header-main">
-      <button @click="$emit('goBack')" class="back-button">
+      <button
+        class="back-button"
+        @click="$emit('goBack')"
+      >
         <ArrowLeft :size="20" />
       </button>
       <div class="world-info">
-        <h1 class="world-name">{{ world.name }}</h1>
-        <p v-if="world.description" class="world-description">{{ world.description }}</p>
+        <h1 class="world-name">
+          {{ world.name }}
+        </h1>
+        <p
+          v-if="world.description"
+          class="world-description"
+        >
+          {{ world.description }}
+        </p>
       </div>
     </div>
     <div class="world-header-actions">
-      <slot name="actions"></slot>
+      <slot name="actions" />
     </div>
   </div>
 </template>

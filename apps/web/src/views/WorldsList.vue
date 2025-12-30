@@ -2,18 +2,49 @@
   <div class="worlds-list">
     <div class="header">
       <h1>Worlds</h1>
-      <button @click="showCreateModal = true" class="btn btn-primary">Create World</button>
+      <button
+        class="btn btn-primary"
+        @click="showCreateModal = true"
+      >
+        Create World
+      </button>
     </div>
 
-    <div v-if="loading" class="loading">Loading...</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
-    <div v-else-if="worlds.length === 0" class="empty">
+    <div
+      v-if="loading"
+      class="loading"
+    >
+      Loading...
+    </div>
+    <div
+      v-else-if="error"
+      class="error"
+    >
+      {{ error }}
+    </div>
+    <div
+      v-else-if="worlds.length === 0"
+      class="empty"
+    >
       <p>No worlds yet. Create your first world!</p>
     </div>
-    <div v-else class="worlds-grid">
-      <div v-for="world in worlds" :key="world.id" class="world-card" @click="goToDetail(world.id)">
+    <div
+      v-else
+      class="worlds-grid"
+    >
+      <div
+        v-for="world in worlds"
+        :key="world.id"
+        class="world-card"
+        @click="goToDetail(world.id)"
+      >
         <h3>{{ world.name }}</h3>
-        <p v-if="world.description" class="description">{{ world.description }}</p>
+        <p
+          v-if="world.description"
+          class="description"
+        >
+          {{ world.description }}
+        </p>
         <div class="meta">
           <span>{{ formatDate(world.createdAt) }}</span>
           <span v-if="world.sessions">{{ world.sessions.length }} sessions</span>
@@ -22,8 +53,15 @@
     </div>
 
     <!-- Create Modal -->
-    <div v-if="showCreateModal" class="modal-overlay" @click="showCreateModal = false">
-      <div class="modal" @click.stop>
+    <div
+      v-if="showCreateModal"
+      class="modal-overlay"
+      @click="showCreateModal = false"
+    >
+      <div
+        class="modal"
+        @click.stop
+      >
         <h2>Create New World</h2>
         <form @submit.prevent="handleCreate">
           <div class="form-group">
@@ -34,7 +72,7 @@
               type="text"
               required
               placeholder="Enter world name"
-            />
+            >
           </div>
           <div class="form-group">
             <label for="description">Description</label>
@@ -43,13 +81,21 @@
               v-model="createForm.description"
               placeholder="Enter world description"
               rows="4"
-            ></textarea>
+            />
           </div>
           <div class="form-actions">
-            <button type="button" @click="showCreateModal = false" class="btn btn-secondary">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="showCreateModal = false"
+            >
               Cancel
             </button>
-            <button type="submit" class="btn btn-primary" :disabled="creating">
+            <button
+              type="submit"
+              class="btn btn-primary"
+              :disabled="creating"
+            >
               {{ creating ? 'Creating...' : 'Create' }}
             </button>
           </div>

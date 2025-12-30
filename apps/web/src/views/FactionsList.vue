@@ -1,21 +1,50 @@
 <template>
   <div class="factions-list">
-    <div v-if="loading" class="loading">載入中...</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
-    <div v-else class="content">
+    <div
+      v-if="loading"
+      class="loading"
+    >
+      載入中...
+    </div>
+    <div
+      v-else-if="error"
+      class="error"
+    >
+      {{ error }}
+    </div>
+    <div
+      v-else
+      class="content"
+    >
       <div class="header">
-        <button @click="goBack" class="btn btn-secondary">← 回到世界</button>
-        <button @click="showCreateModal = true" class="btn btn-primary">+ 新增派系</button>
+        <button
+          class="btn btn-secondary"
+          @click="goBack"
+        >
+          ← 回到世界
+        </button>
+        <button
+          class="btn btn-primary"
+          @click="showCreateModal = true"
+        >
+          + 新增派系
+        </button>
       </div>
 
       <div class="factions-container">
         <!-- Left: Faction Tree -->
         <div class="factions-tree-section">
           <h2>派系列表</h2>
-          <div v-if="factions.length === 0" class="empty">
+          <div
+            v-if="factions.length === 0"
+            class="empty"
+          >
             <p>還沒有派系。建立你的第一個派系吧！</p>
           </div>
-          <div v-else class="faction-tree">
+          <div
+            v-else
+            class="faction-tree"
+          >
             <FactionTreeNode
               v-for="faction in rootFactions"
               :key="faction.id"
@@ -34,24 +63,35 @@
             <h2>派系關係</h2>
             <button
               v-if="selectedFaction"
-              @click="showCreateRelationModal = true"
               class="btn btn-primary"
+              @click="showCreateRelationModal = true"
             >
               + 新增關係
             </button>
           </div>
-          <div v-if="!selectedFaction" class="empty">
+          <div
+            v-if="!selectedFaction"
+            class="empty"
+          >
             <p>選擇一個派系以查看其關係</p>
           </div>
           <div v-else>
             <div class="selected-faction-info">
               <h3>{{ selectedFaction.name }}</h3>
-              <p v-if="selectedFaction.description">{{ selectedFaction.description }}</p>
+              <p v-if="selectedFaction.description">
+                {{ selectedFaction.description }}
+              </p>
             </div>
-            <div v-if="relations.length === 0" class="empty">
+            <div
+              v-if="relations.length === 0"
+              class="empty"
+            >
               <p>這個派系還沒有關係</p>
             </div>
-            <div v-else class="relations-table-container">
+            <div
+              v-else
+              class="relations-table-container"
+            >
               <table class="relations-table">
                 <thead>
                   <tr>
@@ -64,11 +104,17 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-for="relation in relations" :key="relation.id">
+                  <tr
+                    v-for="relation in relations"
+                    :key="relation.id"
+                  >
                     <td>{{ relation.fromFaction?.name || 'Unknown' }}</td>
                     <td>{{ relation.toFaction?.name || 'Unknown' }}</td>
                     <td>
-                      <span class="relation-type" :class="`type-${relation.relationType}`">
+                      <span
+                        class="relation-type"
+                        :class="`type-${relation.relationType}`"
+                      >
                         {{ getRelationTypeLabel(relation.relationType) }}
                       </span>
                     </td>
@@ -83,14 +129,14 @@
                     <td>{{ relation.note || '-' }}</td>
                     <td>
                       <button
-                        @click="handleEditRelation(relation)"
                         class="btn-edit"
+                        @click="handleEditRelation(relation)"
                       >
                         編輯
                       </button>
                       <button
-                        @click="handleDeleteRelation(relation.id)"
                         class="btn-delete"
+                        @click="handleDeleteRelation(relation.id)"
                       >
                         刪除
                       </button>
@@ -105,8 +151,15 @@
     </div>
 
     <!-- Create Faction Modal -->
-    <div v-if="showCreateModal" class="modal-overlay" @click="showCreateModal = false">
-      <div class="modal" @click.stop>
+    <div
+      v-if="showCreateModal"
+      class="modal-overlay"
+      @click="showCreateModal = false"
+    >
+      <div
+        class="modal"
+        @click.stop
+      >
         <h2>{{ createParentFactionId ? '建立子派系' : '建立新派系' }}</h2>
         <form @submit.prevent="handleCreate">
           <div class="form-group">
@@ -117,7 +170,7 @@
               type="text"
               required
               placeholder="派系名稱"
-            />
+            >
           </div>
           <div class="form-group">
             <label for="faction-description">描述</label>
@@ -126,13 +179,21 @@
               v-model="createForm.description"
               placeholder="派系描述"
               rows="3"
-            ></textarea>
+            />
           </div>
           <div class="form-actions">
-            <button type="button" @click="showCreateModal = false" class="btn btn-secondary">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="showCreateModal = false"
+            >
               取消
             </button>
-            <button type="submit" class="btn btn-primary" :disabled="creating">
+            <button
+              type="submit"
+              class="btn btn-primary"
+              :disabled="creating"
+            >
               {{ creating ? '建立中...' : '建立' }}
             </button>
           </div>
@@ -141,8 +202,15 @@
     </div>
 
     <!-- Create Relation Modal -->
-    <div v-if="showCreateRelationModal && selectedFaction" class="modal-overlay" @click="showCreateRelationModal = false">
-      <div class="modal" @click.stop>
+    <div
+      v-if="showCreateRelationModal && selectedFaction"
+      class="modal-overlay"
+      @click="showCreateRelationModal = false"
+    >
+      <div
+        class="modal"
+        @click.stop
+      >
         <h2>新增關係</h2>
         <form @submit.prevent="handleCreateRelation">
           <div class="form-group">
@@ -152,7 +220,9 @@
               v-model="relationForm.toFactionId"
               required
             >
-              <option value="">選擇派系</option>
+              <option value="">
+                選擇派系
+              </option>
               <option
                 v-for="faction in availableFactions"
                 :key="faction.id"
@@ -169,13 +239,27 @@
               v-model="relationForm.relationType"
               required
             >
-              <option value="ally">盟友</option>
-              <option value="enemy">敵人</option>
-              <option value="neutral">中立</option>
-              <option value="vassal">附庸</option>
-              <option value="patron">保護者</option>
-              <option value="rival">競爭對手</option>
-              <option value="trade">貿易</option>
+              <option value="ally">
+                盟友
+              </option>
+              <option value="enemy">
+                敵人
+              </option>
+              <option value="neutral">
+                中立
+              </option>
+              <option value="vassal">
+                附庸
+              </option>
+              <option value="patron">
+                保護者
+              </option>
+              <option value="rival">
+                競爭對手
+              </option>
+              <option value="trade">
+                貿易
+              </option>
             </select>
           </div>
           <div class="form-group">
@@ -187,7 +271,7 @@
               min="-100"
               max="100"
               required
-            />
+            >
           </div>
           <div class="form-group">
             <label for="note">備註</label>
@@ -196,13 +280,21 @@
               v-model="relationForm.note"
               placeholder="關係備註"
               rows="3"
-            ></textarea>
+            />
           </div>
           <div class="form-actions">
-            <button type="button" @click="showCreateRelationModal = false" class="btn btn-secondary">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="showCreateRelationModal = false"
+            >
               取消
             </button>
-            <button type="submit" class="btn btn-primary" :disabled="creatingRelation">
+            <button
+              type="submit"
+              class="btn btn-primary"
+              :disabled="creatingRelation"
+            >
               {{ creatingRelation ? '建立中...' : '建立' }}
             </button>
           </div>
@@ -211,8 +303,15 @@
     </div>
 
     <!-- Edit Relation Modal -->
-    <div v-if="showEditRelationModal && editingRelation" class="modal-overlay" @click="showEditRelationModal = false">
-      <div class="modal" @click.stop>
+    <div
+      v-if="showEditRelationModal && editingRelation"
+      class="modal-overlay"
+      @click="showEditRelationModal = false"
+    >
+      <div
+        class="modal"
+        @click.stop
+      >
         <h2>編輯關係</h2>
         <form @submit.prevent="handleUpdateRelation">
           <div class="form-group">
@@ -222,13 +321,27 @@
               v-model="editRelationForm.relationType"
               required
             >
-              <option value="ally">盟友</option>
-              <option value="enemy">敵人</option>
-              <option value="neutral">中立</option>
-              <option value="vassal">附庸</option>
-              <option value="patron">保護者</option>
-              <option value="rival">競爭對手</option>
-              <option value="trade">貿易</option>
+              <option value="ally">
+                盟友
+              </option>
+              <option value="enemy">
+                敵人
+              </option>
+              <option value="neutral">
+                中立
+              </option>
+              <option value="vassal">
+                附庸
+              </option>
+              <option value="patron">
+                保護者
+              </option>
+              <option value="rival">
+                競爭對手
+              </option>
+              <option value="trade">
+                貿易
+              </option>
             </select>
           </div>
           <div class="form-group">
@@ -240,7 +353,7 @@
               min="-100"
               max="100"
               required
-            />
+            >
           </div>
           <div class="form-group">
             <label for="edit-note">備註</label>
@@ -249,13 +362,21 @@
               v-model="editRelationForm.note"
               placeholder="關係備註"
               rows="3"
-            ></textarea>
+            />
           </div>
           <div class="form-actions">
-            <button type="button" @click="showEditRelationModal = false" class="btn btn-secondary">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="showEditRelationModal = false"
+            >
               取消
             </button>
-            <button type="submit" class="btn btn-primary" :disabled="updatingRelation">
+            <button
+              type="submit"
+              class="btn btn-primary"
+              :disabled="updatingRelation"
+            >
               {{ updatingRelation ? '更新中...' : '更新' }}
             </button>
           </div>

@@ -1,12 +1,28 @@
 <template>
   <div class="stat-card">
-    <div v-if="icon" class="stat-icon">
-      <component :is="icon" :size="20" :stroke-width="2" />
+    <div
+      v-if="icon"
+      class="stat-icon"
+    >
+      <component
+        :is="icon"
+        :size="20"
+        :stroke-width="2"
+      />
     </div>
     <div class="stat-content">
-      <div class="stat-label">{{ label }}</div>
-      <div class="stat-value">{{ value }}</div>
-      <div v-if="hint" class="stat-hint">{{ hint }}</div>
+      <div class="stat-label">
+        {{ label }}
+      </div>
+      <div class="stat-value">
+        {{ value }}
+      </div>
+      <div
+        v-if="hint"
+        class="stat-hint"
+      >
+        {{ hint }}
+      </div>
     </div>
   </div>
 </template>

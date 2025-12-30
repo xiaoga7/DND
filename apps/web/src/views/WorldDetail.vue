@@ -1,13 +1,38 @@
 <template>
   <div class="world-detail">
-    <div v-if="loading" class="loading">載入中...</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
-    <div v-else-if="world" class="content">
+    <div
+      v-if="loading"
+      class="loading"
+    >
+      載入中...
+    </div>
+    <div
+      v-else-if="error"
+      class="error"
+    >
+      {{ error }}
+    </div>
+    <div
+      v-else-if="world"
+      class="content"
+    >
       <!-- Header -->
-      <WorldHeader :world="world" @go-back="goBack">
+      <WorldHeader
+        :world="world"
+        @go-back="goBack"
+      >
         <template #actions>
-          <button @click="showEditModal = true" class="btn btn-primary">編輯</button>
-          <button @click="handleDelete" class="btn btn-danger" :disabled="deleting">
+          <button
+            class="btn btn-primary"
+            @click="showEditModal = true"
+          >
+            編輯
+          </button>
+          <button
+            class="btn btn-danger"
+            :disabled="deleting"
+            @click="handleDelete"
+          >
             {{ deleting ? '刪除中...' : '刪除' }}
           </button>
         </template>
@@ -149,15 +174,31 @@
       <div class="sessions-section">
         <SectionHeader title="會話">
           <template #actions>
-            <button @click="showCreateSessionModal = true" class="btn btn-primary">
+            <button
+              class="btn btn-primary"
+              @click="showCreateSessionModal = true"
+            >
               + 新增會話
             </button>
           </template>
         </SectionHeader>
 
-        <div v-if="sessionsLoading" class="loading">載入會話中...</div>
-        <div v-else-if="sessionsError" class="error">{{ sessionsError }}</div>
-        <div v-else-if="!sessions || sessions.length === 0" class="sessions-empty">
+        <div
+          v-if="sessionsLoading"
+          class="loading"
+        >
+          載入會話中...
+        </div>
+        <div
+          v-else-if="sessionsError"
+          class="error"
+        >
+          {{ sessionsError }}
+        </div>
+        <div
+          v-else-if="!sessions || sessions.length === 0"
+          class="sessions-empty"
+        >
           <EmptyState
             :icon="MessageSquare"
             title="還沒有會話"
@@ -168,7 +209,10 @@
             }"
           />
         </div>
-        <div v-else class="sessions-list">
+        <div
+          v-else
+          class="sessions-list"
+        >
           <div
             v-for="session in sessions"
             :key="session.id"
@@ -176,18 +220,34 @@
             @click="goToSession(session.id)"
           >
             <div class="session-item-main">
-              <h3 class="session-title">{{ session.title }}</h3>
-              <p v-if="session.description" class="session-description">{{ session.description }}</p>
+              <h3 class="session-title">
+                {{ session.title }}
+              </h3>
+              <p
+                v-if="session.description"
+                class="session-description"
+              >
+                {{ session.description }}
+              </p>
               <div class="session-meta">
-                <span v-if="session.sessionDate" class="session-date">
+                <span
+                  v-if="session.sessionDate"
+                  class="session-date"
+                >
                   {{ formatDateShort(session.sessionDate) }}
                 </span>
-                <span v-if="session.sessionLogs && session.sessionLogs.length > 0" class="session-logs-count">
+                <span
+                  v-if="session.sessionLogs && session.sessionLogs.length > 0"
+                  class="session-logs-count"
+                >
                   {{ session.sessionLogs.length }} 條日誌
                 </span>
               </div>
             </div>
-            <button class="btn btn-secondary" @click.stop="goToSession(session.id)">
+            <button
+              class="btn btn-secondary"
+              @click.stop="goToSession(session.id)"
+            >
               開啟
             </button>
           </div>
@@ -195,8 +255,15 @@
       </div>
 
       <!-- Create Session Modal -->
-      <div v-if="showCreateSessionModal" class="modal-overlay" @click="showCreateSessionModal = false">
-        <div class="modal" @click.stop>
+      <div
+        v-if="showCreateSessionModal"
+        class="modal-overlay"
+        @click="showCreateSessionModal = false"
+      >
+        <div
+          class="modal"
+          @click.stop
+        >
           <h2>建立新會話</h2>
           <form @submit.prevent="handleCreateSession">
             <div class="form-group">
@@ -207,7 +274,7 @@
                 type="text"
                 required
                 placeholder="輸入會話標題"
-              />
+              >
             </div>
             <div class="form-group">
               <label for="session-description">描述</label>
@@ -216,7 +283,7 @@
                 v-model="createSessionForm.description"
                 placeholder="輸入會話描述"
                 rows="4"
-              ></textarea>
+              />
             </div>
             <div class="form-group">
               <label for="session-date">會話日期</label>
@@ -224,13 +291,21 @@
                 id="session-date"
                 v-model="createSessionForm.sessionDate"
                 type="datetime-local"
-              />
+              >
             </div>
             <div class="form-actions">
-              <button type="button" @click="showCreateSessionModal = false" class="btn btn-secondary">
+              <button
+                type="button"
+                class="btn btn-secondary"
+                @click="showCreateSessionModal = false"
+              >
                 取消
               </button>
-              <button type="submit" class="btn btn-primary" :disabled="creatingSession">
+              <button
+                type="submit"
+                class="btn btn-primary"
+                :disabled="creatingSession"
+              >
                 {{ creatingSession ? '建立中...' : '建立' }}
               </button>
             </div>
@@ -239,8 +314,15 @@
       </div>
 
       <!-- Edit Modal -->
-      <div v-if="showEditModal" class="modal-overlay" @click="showEditModal = false">
-        <div class="modal" @click.stop>
+      <div
+        v-if="showEditModal"
+        class="modal-overlay"
+        @click="showEditModal = false"
+      >
+        <div
+          class="modal"
+          @click.stop
+        >
           <h2>編輯世界</h2>
           <form @submit.prevent="handleUpdate">
             <div class="form-group">
@@ -251,7 +333,7 @@
                 type="text"
                 required
                 placeholder="輸入世界名稱"
-              />
+              >
             </div>
             <div class="form-group">
               <label for="edit-description">描述</label>
@@ -260,13 +342,21 @@
                 v-model="editForm.description"
                 placeholder="輸入世界描述"
                 rows="4"
-              ></textarea>
+              />
             </div>
             <div class="form-actions">
-              <button type="button" @click="showEditModal = false" class="btn btn-secondary">
+              <button
+                type="button"
+                class="btn btn-secondary"
+                @click="showEditModal = false"
+              >
                 取消
               </button>
-              <button type="submit" class="btn btn-primary" :disabled="updating">
+              <button
+                type="submit"
+                class="btn btn-primary"
+                :disabled="updating"
+              >
                 {{ updating ? '更新中...' : '更新' }}
               </button>
             </div>

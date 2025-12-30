@@ -1,19 +1,48 @@
 <template>
   <div class="maps-list">
-    <div v-if="loading" class="loading">載入中...</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
-    <div v-else class="maps-container">
+    <div
+      v-if="loading"
+      class="loading"
+    >
+      載入中...
+    </div>
+    <div
+      v-else-if="error"
+      class="error"
+    >
+      {{ error }}
+    </div>
+    <div
+      v-else
+      class="maps-container"
+    >
       <!-- Left Sidebar: Map Tree -->
       <div class="maps-sidebar">
         <div class="sidebar-header">
-          <button @click="goBack" class="btn btn-secondary">← 回到世界</button>
-          <button @click="showCreateModal = true" class="btn btn-primary">+ 新增地圖</button>
+          <button
+            class="btn btn-secondary"
+            @click="goBack"
+          >
+            ← 回到世界
+          </button>
+          <button
+            class="btn btn-primary"
+            @click="showCreateModal = true"
+          >
+            + 新增地圖
+          </button>
         </div>
         <h2>地圖列表</h2>
-        <div v-if="maps.length === 0" class="empty">
+        <div
+          v-if="maps.length === 0"
+          class="empty"
+        >
           <p>還沒有地圖。建立你的第一張地圖吧！</p>
         </div>
-        <div v-else class="map-tree">
+        <div
+          v-else
+          class="map-tree"
+        >
           <MapTreeNode
             v-for="map in rootMaps"
             :key="map.id"
@@ -27,27 +56,59 @@
 
       <!-- Right Content: Map Detail or Empty State -->
       <div class="maps-content">
-        <div v-if="!selectedMap" class="empty-content">
+        <div
+          v-if="!selectedMap"
+          class="empty-content"
+        >
           <p>選擇一張地圖以查看詳情</p>
         </div>
-        <div v-else class="map-preview">
+        <div
+          v-else
+          class="map-preview"
+        >
           <div class="map-preview-header">
             <h3>{{ selectedMap.name }}</h3>
             <div class="map-actions">
-              <button @click="goToMapDetail" class="btn btn-primary">查看詳情</button>
-              <button @click="showEditModal = true" class="btn btn-secondary">編輯</button>
-              <button @click="handleDelete" class="btn btn-danger" :disabled="deleting">
+              <button
+                class="btn btn-primary"
+                @click="goToMapDetail"
+              >
+                查看詳情
+              </button>
+              <button
+                class="btn btn-secondary"
+                @click="showEditModal = true"
+              >
+                編輯
+              </button>
+              <button
+                class="btn btn-danger"
+                :disabled="deleting"
+                @click="handleDelete"
+              >
                 {{ deleting ? '刪除中...' : '刪除' }}
               </button>
             </div>
           </div>
-          <div v-if="selectedMap.description" class="map-description">
+          <div
+            v-if="selectedMap.description"
+            class="map-description"
+          >
             {{ selectedMap.description }}
           </div>
-          <div v-if="selectedMap.imageUrl" class="map-image-preview">
-            <img :src="selectedMap.imageUrl" :alt="selectedMap.name" />
+          <div
+            v-if="selectedMap.imageUrl"
+            class="map-image-preview"
+          >
+            <img
+              :src="selectedMap.imageUrl"
+              :alt="selectedMap.name"
+            >
           </div>
-          <div v-else class="map-placeholder">
+          <div
+            v-else
+            class="map-placeholder"
+          >
             <p>尚未上傳地圖圖片</p>
           </div>
           <div class="map-stats">
@@ -60,8 +121,15 @@
     </div>
 
     <!-- Create Map Modal -->
-    <div v-if="showCreateModal" class="modal-overlay" @click="showCreateModal = false">
-      <div class="modal" @click.stop>
+    <div
+      v-if="showCreateModal"
+      class="modal-overlay"
+      @click="showCreateModal = false"
+    >
+      <div
+        class="modal"
+        @click.stop
+      >
         <h2>{{ createParentMapId ? '建立子地圖' : '建立新地圖' }}</h2>
         <form @submit.prevent="handleCreate">
           <div class="form-group">
@@ -72,7 +140,7 @@
               type="text"
               required
               placeholder="地圖名稱"
-            />
+            >
           </div>
           <div class="form-group">
             <label for="map-description">描述</label>
@@ -81,7 +149,7 @@
               v-model="createForm.description"
               placeholder="地圖描述"
               rows="3"
-            ></textarea>
+            />
           </div>
           <div class="form-group">
             <label for="map-image-url">圖片 URL</label>
@@ -90,13 +158,21 @@
               v-model="createForm.imageUrl"
               type="url"
               placeholder="https://example.com/image.jpg"
-            />
+            >
           </div>
           <div class="form-actions">
-            <button type="button" @click="showCreateModal = false" class="btn btn-secondary">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="showCreateModal = false"
+            >
               取消
             </button>
-            <button type="submit" class="btn btn-primary" :disabled="creating">
+            <button
+              type="submit"
+              class="btn btn-primary"
+              :disabled="creating"
+            >
               {{ creating ? '建立中...' : '建立' }}
             </button>
           </div>
@@ -105,8 +181,15 @@
     </div>
 
     <!-- Edit Map Modal -->
-    <div v-if="showEditModal && selectedMap" class="modal-overlay" @click="showEditModal = false">
-      <div class="modal" @click.stop>
+    <div
+      v-if="showEditModal && selectedMap"
+      class="modal-overlay"
+      @click="showEditModal = false"
+    >
+      <div
+        class="modal"
+        @click.stop
+      >
         <h2>編輯地圖</h2>
         <form @submit.prevent="handleUpdate">
           <div class="form-group">
@@ -117,7 +200,7 @@
               type="text"
               required
               placeholder="地圖名稱"
-            />
+            >
           </div>
           <div class="form-group">
             <label for="edit-map-description">描述</label>
@@ -126,7 +209,7 @@
               v-model="editForm.description"
               placeholder="地圖描述"
               rows="3"
-            ></textarea>
+            />
           </div>
           <div class="form-group">
             <label for="edit-map-image-url">圖片 URL</label>
@@ -135,13 +218,21 @@
               v-model="editForm.imageUrl"
               type="url"
               placeholder="https://example.com/image.jpg"
-            />
+            >
           </div>
           <div class="form-actions">
-            <button type="button" @click="showEditModal = false" class="btn btn-secondary">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="showEditModal = false"
+            >
               取消
             </button>
-            <button type="submit" class="btn btn-primary" :disabled="updating">
+            <button
+              type="submit"
+              class="btn btn-primary"
+              :disabled="updating"
+            >
               {{ updating ? '更新中...' : '更新' }}
             </button>
           </div>

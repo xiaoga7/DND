@@ -1,19 +1,48 @@
 <template>
   <div class="pc-detail">
-    <div v-if="loading" class="loading">載入中...</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
-    <div v-else-if="pc" class="content">
+    <div
+      v-if="loading"
+      class="loading"
+    >
+      載入中...
+    </div>
+    <div
+      v-else-if="error"
+      class="error"
+    >
+      {{ error }}
+    </div>
+    <div
+      v-else-if="pc"
+      class="content"
+    >
       <div class="header">
-        <button @click="goBack" class="btn btn-secondary">← 返回</button>
-        <button @click="showEditModal = true" class="btn btn-primary">編輯</button>
+        <button
+          class="btn btn-secondary"
+          @click="goBack"
+        >
+          ← 返回
+        </button>
+        <button
+          class="btn btn-primary"
+          @click="showEditModal = true"
+        >
+          編輯
+        </button>
       </div>
 
       <div class="character-sheet">
         <div class="sheet-header">
           <h1>{{ pc.name }}</h1>
           <div class="character-basics">
-            <span v-if="pc.race" class="badge">{{ pc.race }}</span>
-            <span v-if="pc.class" class="badge">{{ pc.class }}</span>
+            <span
+              v-if="pc.race"
+              class="badge"
+            >{{ pc.race }}</span>
+            <span
+              v-if="pc.class"
+              class="badge"
+            >{{ pc.class }}</span>
             <span class="badge">等級 {{ pc.level }}</span>
           </div>
         </div>
@@ -23,24 +52,34 @@
           <div class="stat-card hp-card">
             <label>HP</label>
             <div class="hp-controls">
-              <button @click="adjustHP(-1)" class="btn-small">-</button>
+              <button
+                class="btn-small"
+                @click="adjustHP(-1)"
+              >
+                -
+              </button>
               <input
                 v-model.number="quickStats.hpCurrent"
                 type="number"
                 min="0"
                 :max="quickStats.hpMax"
-                @change="updateQuickStats"
                 class="hp-input"
-              />
+                @change="updateQuickStats"
+              >
               <span class="hp-separator">/</span>
               <input
                 v-model.number="quickStats.hpMax"
                 type="number"
                 min="1"
-                @change="updateQuickStats"
                 class="hp-input"
-              />
-              <button @click="adjustHP(1)" class="btn-small">+</button>
+                @change="updateQuickStats"
+              >
+              <button
+                class="btn-small"
+                @click="adjustHP(1)"
+              >
+                +
+              </button>
             </div>
           </div>
 
@@ -50,9 +89,9 @@
               v-model.number="quickStats.ac"
               type="number"
               min="0"
-              @change="updateQuickStats"
               class="stat-input"
-            />
+              @change="updateQuickStats"
+            >
           </div>
 
           <div class="stat-card">
@@ -70,9 +109,17 @@
         <div class="abilities-section">
           <h2>屬性</h2>
           <div class="abilities-grid">
-            <div v-for="ability in abilities" :key="ability.key" class="ability-card">
-              <div class="ability-name">{{ ability.abbr }}</div>
-              <div class="ability-score">{{ pc[ability.key] }}</div>
+            <div
+              v-for="ability in abilities"
+              :key="ability.key"
+              class="ability-card"
+            >
+              <div class="ability-name">
+                {{ ability.abbr }}
+              </div>
+              <div class="ability-score">
+                {{ pc[ability.key] }}
+              </div>
               <div class="ability-modifier">
                 {{ getModifier(pc[ability.key]) >= 0 ? '+' : '' }}{{ getModifier(pc[ability.key]) }}
               </div>
@@ -84,8 +131,16 @@
         <div class="proficiencies-section">
           <div class="proficiency-group">
             <h3>技能熟練</h3>
-            <div v-if="pc.skillsProficient.length === 0" class="empty-list">無</div>
-            <div v-else class="proficiency-list">
+            <div
+              v-if="pc.skillsProficient.length === 0"
+              class="empty-list"
+            >
+              無
+            </div>
+            <div
+              v-else
+              class="proficiency-list"
+            >
               <span
                 v-for="skill in pc.skillsProficient"
                 :key="skill"
@@ -97,8 +152,16 @@
           </div>
           <div class="proficiency-group">
             <h3>豁免熟練</h3>
-            <div v-if="pc.savesProficient.length === 0" class="empty-list">無</div>
-            <div v-else class="proficiency-list">
+            <div
+              v-if="pc.savesProficient.length === 0"
+              class="empty-list"
+            >
+              無
+            </div>
+            <div
+              v-else
+              class="proficiency-list"
+            >
               <span
                 v-for="save in pc.savesProficient"
                 :key="save"
@@ -113,9 +176,22 @@
         <!-- Inventory -->
         <div class="inventory-section">
           <h3>物品欄</h3>
-          <div v-if="pc.inventory.length === 0" class="empty-list">空</div>
-          <ul v-else class="inventory-list">
-            <li v-for="(item, index) in pc.inventory" :key="index">{{ item }}</li>
+          <div
+            v-if="pc.inventory.length === 0"
+            class="empty-list"
+          >
+            空
+          </div>
+          <ul
+            v-else
+            class="inventory-list"
+          >
+            <li
+              v-for="(item, index) in pc.inventory"
+              :key="index"
+            >
+              {{ item }}
+            </li>
           </ul>
         </div>
 
@@ -124,17 +200,24 @@
           <h3>備註</h3>
           <textarea
             v-model="quickStats.notes"
-            @blur="updateQuickStats"
             placeholder="添加備註..."
             class="notes-textarea"
             rows="4"
-          ></textarea>
+            @blur="updateQuickStats"
+          />
         </div>
       </div>
 
       <!-- Edit Modal -->
-      <div v-if="showEditModal" class="modal-overlay" @click="showEditModal = false">
-        <div class="modal" @click.stop>
+      <div
+        v-if="showEditModal"
+        class="modal-overlay"
+        @click="showEditModal = false"
+      >
+        <div
+          class="modal"
+          @click.stop
+        >
           <h2>編輯角色</h2>
           <form @submit.prevent="handleUpdate">
             <div class="form-group">
@@ -145,23 +228,41 @@
                 type="text"
                 required
                 placeholder="角色名稱"
-              />
+              >
             </div>
             <div class="form-row">
               <div class="form-group">
                 <label for="edit-race">種族</label>
-                <select id="edit-race" v-model="editForm.race">
-                  <option :value="null">無</option>
-                  <option v-for="race in races" :key="race.key" :value="race.key">
+                <select
+                  id="edit-race"
+                  v-model="editForm.race"
+                >
+                  <option :value="null">
+                    無
+                  </option>
+                  <option
+                    v-for="race in races"
+                    :key="race.key"
+                    :value="race.key"
+                  >
                     {{ race.name }}
                   </option>
                 </select>
               </div>
               <div class="form-group">
                 <label for="edit-class">職業</label>
-                <select id="edit-class" v-model="editForm.class">
-                  <option :value="null">無</option>
-                  <option v-for="cls in classes" :key="cls.key" :value="cls.key">
+                <select
+                  id="edit-class"
+                  v-model="editForm.class"
+                >
+                  <option :value="null">
+                    無
+                  </option>
+                  <option
+                    v-for="cls in classes"
+                    :key="cls.key"
+                    :value="cls.key"
+                  >
                     {{ cls.name }}
                   </option>
                 </select>
@@ -175,14 +276,22 @@
                   min="1"
                   max="20"
                   required
-                />
+                >
               </div>
             </div>
             <div class="form-actions">
-              <button type="button" @click="showEditModal = false" class="btn btn-secondary">
+              <button
+                type="button"
+                class="btn btn-secondary"
+                @click="showEditModal = false"
+              >
                 取消
               </button>
-              <button type="submit" class="btn btn-primary" :disabled="updating">
+              <button
+                type="submit"
+                class="btn btn-primary"
+                :disabled="updating"
+              >
                 {{ updating ? '更新中...' : '更新' }}
               </button>
             </div>
