@@ -1,13 +1,40 @@
 <template>
   <div class="npc-detail">
-    <div v-if="loading" class="loading">載入中...</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
-    <div v-else-if="npc" class="content">
+    <div
+      v-if="loading"
+      class="loading"
+    >
+      載入中...
+    </div>
+    <div
+      v-else-if="error"
+      class="error"
+    >
+      {{ error }}
+    </div>
+    <div
+      v-else-if="npc"
+      class="content"
+    >
       <div class="header">
-        <button @click="goBack" class="btn btn-secondary">← 返回</button>
+        <button
+          class="btn btn-secondary"
+          @click="goBack"
+        >
+          ← 返回
+        </button>
         <div class="actions">
-          <button @click="showEditModal = true" class="btn btn-primary">編輯</button>
-          <button @click="handleDelete" class="btn btn-danger" :disabled="deleting">
+          <button
+            class="btn btn-primary"
+            @click="showEditModal = true"
+          >
+            編輯
+          </button>
+          <button
+            class="btn btn-danger"
+            :disabled="deleting"
+            @click="handleDelete"
+          >
             {{ deleting ? '刪除中...' : '刪除' }}
           </button>
         </div>
@@ -15,12 +42,23 @@
 
       <div class="npc-info">
         <div class="npc-header">
-          <div v-if="npc.avatarUrl" class="avatar">
-            <img :src="npc.avatarUrl" :alt="npc.name" />
+          <div
+            v-if="npc.avatarUrl"
+            class="avatar"
+          >
+            <img
+              :src="npc.avatarUrl"
+              :alt="npc.name"
+            >
           </div>
           <div class="npc-name-section">
             <h1>{{ npc.name }}</h1>
-            <p v-if="npc.alias" class="alias">別名：{{ npc.alias }}</p>
+            <p
+              v-if="npc.alias"
+              class="alias"
+            >
+              別名：{{ npc.alias }}
+            </p>
           </div>
         </div>
       </div>
@@ -32,28 +70,63 @@
           <div class="info-grid">
             <div class="info-item">
               <label>描述</label>
-              <p v-if="npc.description">{{ npc.description }}</p>
-              <p v-else class="empty-text">未填寫</p>
+              <p v-if="npc.description">
+                {{ npc.description }}
+              </p>
+              <p
+                v-else
+                class="empty-text"
+              >
+                未填寫
+              </p>
             </div>
             <div class="info-item">
               <label>外觀</label>
-              <p v-if="npc.appearance">{{ npc.appearance }}</p>
-              <p v-else class="empty-text">未填寫</p>
+              <p v-if="npc.appearance">
+                {{ npc.appearance }}
+              </p>
+              <p
+                v-else
+                class="empty-text"
+              >
+                未填寫
+              </p>
             </div>
             <div class="info-item">
               <label>性格</label>
-              <p v-if="npc.personality">{{ npc.personality }}</p>
-              <p v-else class="empty-text">未填寫</p>
+              <p v-if="npc.personality">
+                {{ npc.personality }}
+              </p>
+              <p
+                v-else
+                class="empty-text"
+              >
+                未填寫
+              </p>
             </div>
             <div class="info-item">
               <label>動機</label>
-              <p v-if="npc.motive">{{ npc.motive }}</p>
-              <p v-else class="empty-text">未填寫</p>
+              <p v-if="npc.motive">
+                {{ npc.motive }}
+              </p>
+              <p
+                v-else
+                class="empty-text"
+              >
+                未填寫
+              </p>
             </div>
             <div class="info-item">
               <label>秘密</label>
-              <p v-if="npc.secret">{{ npc.secret }}</p>
-              <p v-else class="empty-text">未填寫</p>
+              <p v-if="npc.secret">
+                {{ npc.secret }}
+              </p>
+              <p
+                v-else
+                class="empty-text"
+              >
+                未填寫
+              </p>
             </div>
           </div>
         </div>
@@ -62,12 +135,23 @@
         <div class="factions-section">
           <div class="section-header">
             <h2>所屬派系</h2>
-            <button @click="showAddFactionModal = true" class="btn btn-primary">+ 加入派系</button>
+            <button
+              class="btn btn-primary"
+              @click="showAddFactionModal = true"
+            >
+              + 加入派系
+            </button>
           </div>
-          <div v-if="!npc.factionMemberships || npc.factionMemberships.length === 0" class="empty">
+          <div
+            v-if="!npc.factionMemberships || npc.factionMemberships.length === 0"
+            class="empty"
+          >
             <p>還沒有加入任何派系</p>
           </div>
-          <div v-else class="factions-list">
+          <div
+            v-else
+            class="factions-list"
+          >
             <div
               v-for="membership in npc.factionMemberships"
               :key="membership.id"
@@ -76,14 +160,30 @@
               <div class="membership-info">
                 <h3>{{ membership.faction?.name || 'Unknown' }}</h3>
                 <div class="membership-details">
-                  <span v-if="membership.roleTitle" class="role">角色：{{ membership.roleTitle }}</span>
+                  <span
+                    v-if="membership.roleTitle"
+                    class="role"
+                  >角色：{{ membership.roleTitle }}</span>
                   <span class="loyalty">忠誠度：{{ membership.loyalty }}</span>
-                  <span v-if="membership.note" class="note">{{ membership.note }}</span>
+                  <span
+                    v-if="membership.note"
+                    class="note"
+                  >{{ membership.note }}</span>
                 </div>
               </div>
               <div class="membership-actions">
-                <button @click="handleEditMembership(membership)" class="btn-edit">編輯</button>
-                <button @click="handleDeleteMembership(membership.id)" class="btn-delete">移除</button>
+                <button
+                  class="btn-edit"
+                  @click="handleEditMembership(membership)"
+                >
+                  編輯
+                </button>
+                <button
+                  class="btn-delete"
+                  @click="handleDeleteMembership(membership.id)"
+                >
+                  移除
+                </button>
               </div>
             </div>
           </div>
@@ -92,8 +192,15 @@
     </div>
 
     <!-- Edit NPC Modal -->
-    <div v-if="showEditModal && npc" class="modal-overlay" @click="showEditModal = false">
-      <div class="modal" @click.stop>
+    <div
+      v-if="showEditModal && npc"
+      class="modal-overlay"
+      @click="showEditModal = false"
+    >
+      <div
+        class="modal"
+        @click.stop
+      >
         <h2>編輯 NPC</h2>
         <form @submit.prevent="handleUpdate">
           <div class="form-group">
@@ -104,7 +211,7 @@
               type="text"
               required
               placeholder="NPC 名稱"
-            />
+            >
           </div>
           <div class="form-group">
             <label for="edit-alias">別名</label>
@@ -113,7 +220,7 @@
               v-model="editForm.alias"
               type="text"
               placeholder="別名"
-            />
+            >
           </div>
           <div class="form-group">
             <label for="edit-description">描述</label>
@@ -122,7 +229,7 @@
               v-model="editForm.description"
               placeholder="NPC 描述"
               rows="3"
-            ></textarea>
+            />
           </div>
           <div class="form-group">
             <label for="edit-appearance">外觀</label>
@@ -131,7 +238,7 @@
               v-model="editForm.appearance"
               placeholder="外觀描述"
               rows="3"
-            ></textarea>
+            />
           </div>
           <div class="form-group">
             <label for="edit-personality">性格</label>
@@ -140,7 +247,7 @@
               v-model="editForm.personality"
               placeholder="性格描述"
               rows="3"
-            ></textarea>
+            />
           </div>
           <div class="form-group">
             <label for="edit-motive">動機</label>
@@ -149,7 +256,7 @@
               v-model="editForm.motive"
               placeholder="動機描述"
               rows="3"
-            ></textarea>
+            />
           </div>
           <div class="form-group">
             <label for="edit-secret">秘密</label>
@@ -158,7 +265,7 @@
               v-model="editForm.secret"
               placeholder="秘密（僅 GM 可見）"
               rows="3"
-            ></textarea>
+            />
           </div>
           <div class="form-group">
             <label for="edit-avatar">頭像</label>
@@ -166,20 +273,45 @@
               id="edit-avatar"
               type="file"
               accept="image/*"
-              @change="handleImageUpload"
               class="file-input"
-            />
-            <div v-if="uploadingImage" class="upload-status">上傳中...</div>
-            <div v-if="editForm.avatarUrl" class="image-preview">
-              <img :src="editForm.avatarUrl" alt="Preview" />
-              <button type="button" @click="editForm.avatarUrl = ''" class="btn-remove-image">移除</button>
+              @change="handleImageUpload"
+            >
+            <div
+              v-if="uploadingImage"
+              class="upload-status"
+            >
+              上傳中...
+            </div>
+            <div
+              v-if="editForm.avatarUrl"
+              class="image-preview"
+            >
+              <img
+                :src="editForm.avatarUrl"
+                alt="Preview"
+              >
+              <button
+                type="button"
+                class="btn-remove-image"
+                @click="editForm.avatarUrl = ''"
+              >
+                移除
+              </button>
             </div>
           </div>
           <div class="form-actions">
-            <button type="button" @click="showEditModal = false" class="btn btn-secondary">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="showEditModal = false"
+            >
               取消
             </button>
-            <button type="submit" class="btn btn-primary" :disabled="updating">
+            <button
+              type="submit"
+              class="btn btn-primary"
+              :disabled="updating"
+            >
               {{ updating ? '更新中...' : '更新' }}
             </button>
           </div>
@@ -188,8 +320,15 @@
     </div>
 
     <!-- Add Faction Modal -->
-    <div v-if="showAddFactionModal && npc" class="modal-overlay" @click="showAddFactionModal = false">
-      <div class="modal" @click.stop>
+    <div
+      v-if="showAddFactionModal && npc"
+      class="modal-overlay"
+      @click="showAddFactionModal = false"
+    >
+      <div
+        class="modal"
+        @click.stop
+      >
         <h2>加入派系</h2>
         <form @submit.prevent="handleAddFaction">
           <div class="form-group">
@@ -199,7 +338,9 @@
               v-model="membershipForm.factionId"
               required
             >
-              <option value="">選擇派系</option>
+              <option value="">
+                選擇派系
+              </option>
               <option
                 v-for="faction in availableFactions"
                 :key="faction.id"
@@ -216,7 +357,7 @@
               v-model="membershipForm.roleTitle"
               type="text"
               placeholder="例如：隊長、顧問"
-            />
+            >
           </div>
           <div class="form-group">
             <label for="loyalty">忠誠度 (0-100) *</label>
@@ -227,7 +368,7 @@
               min="0"
               max="100"
               required
-            />
+            >
           </div>
           <div class="form-group">
             <label for="membership-note">備註</label>
@@ -236,13 +377,21 @@
               v-model="membershipForm.note"
               placeholder="備註"
               rows="3"
-            ></textarea>
+            />
           </div>
           <div class="form-actions">
-            <button type="button" @click="showAddFactionModal = false" class="btn btn-secondary">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="showAddFactionModal = false"
+            >
               取消
             </button>
-            <button type="submit" class="btn btn-primary" :disabled="addingFaction">
+            <button
+              type="submit"
+              class="btn btn-primary"
+              :disabled="addingFaction"
+            >
               {{ addingFaction ? '加入中...' : '加入' }}
             </button>
           </div>
@@ -251,8 +400,15 @@
     </div>
 
     <!-- Edit Membership Modal -->
-    <div v-if="showEditMembershipModal && editingMembership" class="modal-overlay" @click="showEditMembershipModal = false">
-      <div class="modal" @click.stop>
+    <div
+      v-if="showEditMembershipModal && editingMembership"
+      class="modal-overlay"
+      @click="showEditMembershipModal = false"
+    >
+      <div
+        class="modal"
+        @click.stop
+      >
         <h2>編輯派系成員資格</h2>
         <form @submit.prevent="handleUpdateMembership">
           <div class="form-group">
@@ -262,7 +418,7 @@
               v-model="editMembershipForm.roleTitle"
               type="text"
               placeholder="例如：隊長、顧問"
-            />
+            >
           </div>
           <div class="form-group">
             <label for="edit-loyalty">忠誠度 (0-100) *</label>
@@ -273,7 +429,7 @@
               min="0"
               max="100"
               required
-            />
+            >
           </div>
           <div class="form-group">
             <label for="edit-membership-note">備註</label>
@@ -282,13 +438,21 @@
               v-model="editMembershipForm.note"
               placeholder="備註"
               rows="3"
-            ></textarea>
+            />
           </div>
           <div class="form-actions">
-            <button type="button" @click="showEditMembershipModal = false" class="btn btn-secondary">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="showEditMembershipModal = false"
+            >
               取消
             </button>
-            <button type="submit" class="btn btn-primary" :disabled="updatingMembership">
+            <button
+              type="submit"
+              class="btn btn-primary"
+              :disabled="updatingMembership"
+            >
               {{ updatingMembership ? '更新中...' : '更新' }}
             </button>
           </div>

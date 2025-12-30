@@ -36,11 +36,13 @@ import {
   updateLocationSchema,
   createLocationItemSchema,
   updateLocationItemSchema,
+  LocationType,
 } from '@dnd/shared';
 import { prisma } from './lib/prisma.js';
 import { rollDiceFromNotation } from './lib/dice.js';
 import { generationQueue, generationWorker } from './lib/queue.js';
 import { ensureUploadsDir, saveUploadedImage } from './lib/file-storage.js';
+import * as XLSX from 'xlsx';
 
 const fastify = Fastify({
   logger: true,
@@ -2435,8 +2437,8 @@ fastify.delete<{ Params: { id: string } }>('/items/:id', async (request, reply) 
 
 // ========== Locations API ==========
 
-// Get all locations for a map
-fastify.get<{ Params: { id: string } }>('/maps/:id/locations', async (request, reply) => {
+// Import locations from Excel
+fastify.post<{ Params: { id: string } }>('/maps/:id/import-locations', async (request, reply) => {
   try {
     const { id } = request.params;
 
@@ -2449,11 +2451,134 @@ fastify.get<{ Params: { id: string } }>('/maps/:id/locations', async (request, r
       return reply.code(404).send({ error: 'Map not found' });
     }
 
+    // @ts-ignore - multipart types
+    const data = await request.file();
+
+    if (!data) {
+      return reply.code(400).send({ error: 'No file uploaded' });
+    }
+
+    const buffer = await data.toBuffer();
+    const workbook = XLSX.read(buffer, { type: 'buffer' });
+    const sheetName = workbook.SheetNames[0];
+    const worksheet = workbook.Sheets[sheetName];
+    const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+    const results = [];
+
+    for (const row of jsonData as any[]) {
+      const name = row['Name'] || row['name'];
+      if (!name) continue;
+
+      const description = row['Description'] || row['description'];
+      const type = row['Type'] || row['type'] || 'other';
+      const x = Number(row['X'] || row['x'] || 0);
+      const y = Number(row['Y'] || row['y'] || 0);
+      const isVisible = row['Visible'] === true || row['Visible'] === 'TRUE' || row['visible'] === true;
+
+      // Upsert location (Update if name exists in map, else create)
+      const locationType = Object.values(LocationType).includes(type as any) ? (type as any) : 'other';
+
+      const existing = await prisma.location.findFirst({
+        where: { mapId: id, name },
+      });
+
+      let location;
+      if (existing) {
+        location = await prisma.location.update({
+          where: { id: existing.id },
+          data: {
+            description,
+            type: locationType,
+            x,
+            y,
+            isVisible,
+          },
+        });
+      } else {
+        location = await prisma.location.create({
+          data: {
+            mapId: id,
+            name,
+            description,
+            type: locationType,
+            x,
+            y,
+            isVisible,
+          },
+        });
+      }
+      results.push(location);
+    }
+
+    return reply.code(200).send({ message: `Imported ${results.length} locations`, locations: results });
+  } catch (error) {
+    fastify.log.error(error);
+    return reply.code(500).send({ error: 'Failed to import locations' });
+  }
+});
+
+// Export locations to Excel
+fastify.get<{ Params: { id: string } }>('/maps/:id/export-locations', async (request, reply) => {
+  try {
+    const { id } = request.params;
+
     const locations = await prisma.location.findMany({
       where: { mapId: id },
+      orderBy: { name: 'asc' },
+    });
+
+    const data = locations.map(loc => ({
+      Name: loc.name,
+      Description: loc.description,
+      Type: loc.type,
+      X: loc.x,
+      Y: loc.y,
+      Visible: loc.isVisible
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(data);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Locations');
+
+    const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+
+    reply.header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    reply.header('Content-Disposition', `attachment; filename="locations-${id}.xlsx"`);
+    return reply.send(buffer);
+  } catch (error) {
+    fastify.log.error(error);
+    return reply.code(500).send({ error: 'Failed to export locations' });
+  }
+});
+
+// Get all locations for a map
+fastify.get<{ Params: { id: string }; Querystring: { dmMode?: string } }>('/maps/:id/locations', async (request, reply) => {
+  try {
+    const { id } = request.params;
+    const { dmMode } = request.query;
+    const isDm = dmMode === 'true';
+
+    // Check if map exists
+    const map = await prisma.map.findUnique({
+      where: { id },
+    });
+
+    if (!map) {
+      return reply.code(404).send({ error: 'Map not found' });
+    }
+
+    const whereClause: any = { mapId: id };
+    if (!isDm) {
+      whereClause.isVisible = true;
+    }
+
+    const locations = await prisma.location.findMany({
+      where: whereClause,
       include: {
         npc: true,
         items: {
+          where: isDm ? {} : { isVisible: true },
           include: {
             item: true,
           },
@@ -2499,6 +2624,9 @@ fastify.post<{ Params: { id: string }; Body: unknown }>('/maps/:id/locations', a
       }
     }
 
+    // @ts-ignore - isVisible might not be in Zod schema yet
+    const isVisible = (body as any).isVisible !== undefined ? (body as any).isVisible : false;
+
     const location = await prisma.location.create({
       data: {
         mapId: id,
@@ -2508,6 +2636,7 @@ fastify.post<{ Params: { id: string }; Body: unknown }>('/maps/:id/locations', a
         npcId: body.npcId || null,
         x: body.x || 0,
         y: body.y || 0,
+        isVisible: isVisible,
       },
       include: {
         npc: true,
@@ -2587,6 +2716,9 @@ fastify.patch<{ Params: { id: string }; Body: unknown }>('/locations/:id', async
       }
     }
 
+    // @ts-ignore
+    const isVisible = (body as any).isVisible;
+
     const location = await prisma.location.update({
       where: { id },
       data: {
@@ -2596,6 +2728,7 @@ fastify.patch<{ Params: { id: string }; Body: unknown }>('/locations/:id', async
         ...(body.npcId !== undefined && { npcId: body.npcId || null }),
         ...(body.x !== undefined && { x: body.x }),
         ...(body.y !== undefined && { y: body.y }),
+        ...(isVisible !== undefined && { isVisible: isVisible }),
       },
       include: {
         npc: true,
@@ -2681,12 +2814,16 @@ fastify.post<{ Params: { id: string }; Body: unknown }>('/locations/:id/items', 
       return reply.code(400).send({ error: 'Item already exists in this location' });
     }
 
+    // @ts-ignore
+    const isVisible = (body as any).isVisible !== undefined ? (body as any).isVisible : true;
+
     const locationItem = await prisma.locationItem.create({
       data: {
         locationId: id,
         itemId: body.itemId,
         quantity: body.quantity || 1,
         price: body.price !== undefined ? body.price : null,
+        isVisible: isVisible,
       },
       include: {
         item: true,
@@ -2723,6 +2860,9 @@ fastify.patch<{ Params: { id: string; itemId: string }; Body: unknown }>('/locat
       return reply.code(404).send({ error: 'Location item not found' });
     }
 
+    // @ts-ignore
+    const isVisible = (body as any).isVisible;
+
     const locationItem = await prisma.locationItem.update({
       where: {
         locationId_itemId: {
@@ -2733,6 +2873,7 @@ fastify.patch<{ Params: { id: string; itemId: string }; Body: unknown }>('/locat
       data: {
         ...(body.quantity !== undefined && { quantity: body.quantity }),
         ...(body.price !== undefined && { price: body.price !== null ? body.price : null }),
+        ...(isVisible !== undefined && { isVisible: isVisible }),
       },
       include: {
         item: true,

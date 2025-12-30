@@ -1,13 +1,43 @@
 <template>
   <div class="location-detail">
-    <div v-if="loading" class="loading">載入中...</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
-    <div v-else-if="location" class="content">
+    <div
+      v-if="loading"
+      class="loading"
+    >
+      載入中...
+    </div>
+    <div
+      v-else-if="error"
+      class="error"
+    >
+      {{ error }}
+    </div>
+    <div
+      v-else-if="location"
+      class="content"
+    >
       <div class="header">
-        <button @click="goBack" class="btn btn-secondary">← 返回地圖</button>
-        <div class="actions">
-          <button @click="showEditModal = true" class="btn btn-primary">編輯</button>
-          <button @click="handleDelete" class="btn btn-danger" :disabled="deleting">
+        <button
+          class="btn btn-secondary"
+          @click="goBack"
+        >
+          ← 返回地圖
+        </button>
+        <div
+          v-if="isDmMode"
+          class="actions"
+        >
+          <button
+            class="btn btn-primary"
+            @click="showEditModal = true"
+          >
+            編輯
+          </button>
+          <button
+            class="btn btn-danger"
+            :disabled="deleting"
+            @click="handleDelete"
+          >
             {{ deleting ? '刪除中...' : '刪除' }}
           </button>
         </div>
@@ -16,28 +46,64 @@
       <div class="location-info">
         <h1>{{ location.name }}</h1>
         <div class="location-meta">
-          <span class="location-type-badge" :class="`type-${location.type}`">
+          <span
+            class="location-type-badge"
+            :class="`type-${location.type}`"
+          >
             {{ getLocationTypeLabel(location.type) }}
           </span>
-          <span v-if="location.npc" class="location-npc-link" @click="goToNPC(location.npc!.id)">
+          <span
+            v-if="location.npc"
+            class="location-npc-link"
+            @click="goToNPC(location.npc!.id)"
+          >
             NPC: {{ location.npc.name }} <span v-if="location.npc.alias">({{ location.npc.alias }})</span>
           </span>
         </div>
-        <p v-if="location.description" class="description">{{ location.description }}</p>
+        <p
+          v-if="location.description"
+          class="description"
+        >
+          {{ location.description }}
+        </p>
       </div>
 
       <!-- NPC Info Section -->
-      <div v-if="location.npc" class="npc-section">
+      <div
+        v-if="location.npc"
+        class="npc-section"
+      >
         <h2>關聯 NPC</h2>
-        <div class="npc-card" @click="goToNPC(location.npc!.id)">
-          <div v-if="location.npc.avatarUrl" class="npc-avatar">
-            <img :src="location.npc.avatarUrl" :alt="location.npc.name" />
+        <div
+          class="npc-card"
+          @click="goToNPC(location.npc!.id)"
+        >
+          <div
+            v-if="location.npc.avatarUrl"
+            class="npc-avatar"
+          >
+            <img
+              :src="location.npc.avatarUrl"
+              :alt="location.npc.name"
+            >
           </div>
           <div class="npc-info">
             <h3>{{ location.npc.name }}</h3>
-            <p v-if="location.npc.alias" class="npc-alias">別名：{{ location.npc.alias }}</p>
-            <p v-if="location.npc.description" class="npc-description">{{ location.npc.description }}</p>
-            <button class="btn btn-secondary">查看 NPC 詳情</button>
+            <p
+              v-if="location.npc.alias"
+              class="npc-alias"
+            >
+              別名：{{ location.npc.alias }}
+            </p>
+            <p
+              v-if="location.npc.description"
+              class="npc-description"
+            >
+              {{ location.npc.description }}
+            </p>
+            <button class="btn btn-secondary">
+              查看 NPC 詳情
+            </button>
           </div>
         </div>
       </div>
@@ -46,15 +112,37 @@
       <div class="shop-items-section">
         <div class="section-header">
           <h2>販賣物品</h2>
-          <button @click="showAddItemModal = true" class="btn btn-primary">+ 新增物品</button>
+          <button
+            v-if="isDmMode"
+            class="btn btn-primary"
+            @click="showAddItemModal = true"
+          >
+            + 新增物品
+          </button>
         </div>
-        <div v-if="!location.items || location.items.length === 0" class="empty">
-          <p>地點還沒有物品。添加第一個物品吧！</p>
+        <div
+          v-if="!location.items || location.items.length === 0"
+          class="empty"
+        >
+          <p>地點還沒有物品。</p>
         </div>
-        <div v-else class="items-grid">
-          <div v-for="locationItem in location.items" :key="locationItem.id" class="item-card">
-            <div v-if="locationItem.item?.imageUrl" class="item-image">
-              <img :src="locationItem.item.imageUrl" :alt="locationItem.item.name" />
+        <div
+          v-else
+          class="items-grid"
+        >
+          <div
+            v-for="locationItem in location.items"
+            :key="locationItem.id"
+            class="item-card"
+          >
+            <div
+              v-if="locationItem.item?.imageUrl"
+              class="item-image"
+            >
+              <img
+                :src="locationItem.item.imageUrl"
+                :alt="locationItem.item.name"
+              >
             </div>
             <div class="item-info">
               <h3>{{ locationItem.item?.name || 'Unknown Item' }}</h3>
@@ -64,13 +152,29 @@
                   價格：{{ locationItem.price !== null ? `${locationItem.price} GP` : (locationItem.item?.value ? `${locationItem.item.value} GP` : '未設定') }}
                 </span>
               </div>
-              <p v-if="locationItem.item?.description" class="item-description">
+              <p
+                v-if="locationItem.item?.description"
+                class="item-description"
+              >
                 {{ locationItem.item.description }}
               </p>
             </div>
-            <div class="item-actions">
-              <button @click="handleEditItem(locationItem)" class="btn btn-secondary">編輯</button>
-              <button @click="handleDeleteItem(locationItem.id, locationItem.itemId)" class="btn btn-danger">刪除</button>
+            <div
+              v-if="isDmMode"
+              class="item-actions"
+            >
+              <button
+                class="btn btn-secondary"
+                @click="handleEditItem(locationItem)"
+              >
+                編輯
+              </button>
+              <button
+                class="btn btn-danger"
+                @click="handleDeleteItem(locationItem.id, locationItem.itemId)"
+              >
+                刪除
+              </button>
             </div>
           </div>
         </div>
@@ -78,8 +182,15 @@
     </div>
 
     <!-- Edit Location Modal -->
-    <div v-if="showEditModal && location" class="modal-overlay" @click="showEditModal = false">
-      <div class="modal" @click.stop>
+    <div
+      v-if="showEditModal && location"
+      class="modal-overlay"
+      @click="showEditModal = false"
+    >
+      <div
+        class="modal"
+        @click.stop
+      >
         <h2>編輯地點</h2>
         <form @submit.prevent="handleUpdate">
           <div class="form-group">
@@ -90,7 +201,7 @@
               type="text"
               required
               placeholder="地點名稱"
-            />
+            >
           </div>
           <div class="form-group">
             <label for="edit-description">描述</label>
@@ -99,36 +210,93 @@
               v-model="editForm.description"
               placeholder="地點描述"
               rows="3"
-            ></textarea>
+            />
           </div>
           <div class="form-group">
             <label for="edit-type">屬性 *</label>
-            <select id="edit-type" v-model="editForm.type" required>
-              <option value="general_building">一般建築</option>
-              <option value="functional_building">功能建築</option>
-              <option value="shop">商店</option>
-              <option value="tavern">酒館</option>
-              <option value="inn">旅店</option>
-              <option value="temple">神殿</option>
-              <option value="guild">公會</option>
-              <option value="residence">住宅</option>
-              <option value="dungeon">地牢</option>
-              <option value="landmark">地標</option>
-              <option value="other">其他</option>
+            <select
+              id="edit-type"
+              v-model="editForm.type"
+              required
+            >
+              <option value="general_building">
+                一般建築
+              </option>
+              <option value="functional_building">
+                功能建築
+              </option>
+              <option value="shop">
+                商店
+              </option>
+              <option value="tavern">
+                酒館
+              </option>
+              <option value="inn">
+                旅店
+              </option>
+              <option value="temple">
+                神殿
+              </option>
+              <option value="guild">
+                公會
+              </option>
+              <option value="residence">
+                住宅
+              </option>
+              <option value="dungeon">
+                地牢
+              </option>
+              <option value="landmark">
+                地標
+              </option>
+              <option value="other">
+                其他
+              </option>
             </select>
           </div>
           <div class="form-group">
             <label for="edit-npc">關聯 NPC</label>
-            <select id="edit-npc" v-model="editForm.npcId">
-              <option :value="null">無</option>
-              <option v-for="npc in npcs" :key="npc.id" :value="npc.id">
+            <select
+              id="edit-npc"
+              v-model="editForm.npcId"
+            >
+              <option :value="null">
+                無
+              </option>
+              <option
+                v-for="npc in npcs"
+                :key="npc.id"
+                :value="npc.id"
+              >
                 {{ npc.name }} <span v-if="npc.alias">({{ npc.alias }})</span>
               </option>
             </select>
           </div>
+          <div
+            v-if="isDmMode"
+            class="form-group"
+          >
+            <label>
+              <input
+                v-model="editForm.isVisible"
+                type="checkbox"
+              >
+              對玩家可見
+            </label>
+          </div>
           <div class="form-actions">
-            <button type="button" @click="showEditModal = false" class="btn btn-secondary">取消</button>
-            <button type="submit" class="btn btn-primary" :disabled="updating">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="showEditModal = false"
+            >
+              取消
+            </button>
+            <button
+              type="submit"
+              class="btn btn-primary"
+              :disabled="updating"
+            >
               {{ updating ? '更新中...' : '更新' }}
             </button>
           </div>
@@ -137,15 +305,32 @@
     </div>
 
     <!-- Add Item Modal -->
-    <div v-if="showAddItemModal && location" class="modal-overlay" @click="showAddItemModal = false">
-      <div class="modal" @click.stop>
+    <div
+      v-if="showAddItemModal && location"
+      class="modal-overlay"
+      @click="showAddItemModal = false"
+    >
+      <div
+        class="modal"
+        @click.stop
+      >
         <h2>新增販賣物品</h2>
         <form @submit.prevent="handleAddItem">
           <div class="form-group">
             <label for="item-select">物品 *</label>
-            <select id="item-select" v-model="itemForm.itemId" required>
-              <option value="">選擇物品</option>
-              <option v-for="item in availableItems" :key="item.id" :value="item.id">
+            <select
+              id="item-select"
+              v-model="itemForm.itemId"
+              required
+            >
+              <option value="">
+                選擇物品
+              </option>
+              <option
+                v-for="item in availableItems"
+                :key="item.id"
+                :value="item.id"
+              >
                 {{ item.name }} <span v-if="item.value">({{ item.value }} GP)</span>
               </option>
             </select>
@@ -159,7 +344,7 @@
                 type="number"
                 min="1"
                 required
-              />
+              >
             </div>
             <div class="form-group">
               <label for="item-price">價格 (GP，留空使用物品預設價格)</label>
@@ -168,12 +353,34 @@
                 v-model.number="itemForm.price"
                 type="number"
                 min="0"
-              />
+              >
             </div>
           </div>
+          <div
+            v-if="isDmMode"
+            class="form-group"
+          >
+            <label>
+              <input
+                v-model="itemForm.isVisible"
+                type="checkbox"
+              >
+              物品對玩家可見
+            </label>
+          </div>
           <div class="form-actions">
-            <button type="button" @click="showAddItemModal = false" class="btn btn-secondary">取消</button>
-            <button type="submit" class="btn btn-primary" :disabled="addingItem">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="showAddItemModal = false"
+            >
+              取消
+            </button>
+            <button
+              type="submit"
+              class="btn btn-primary"
+              :disabled="addingItem"
+            >
               {{ addingItem ? '新增中...' : '新增' }}
             </button>
           </div>
@@ -182,8 +389,15 @@
     </div>
 
     <!-- Edit Item Modal -->
-    <div v-if="showEditItemModal && editingItem" class="modal-overlay" @click="showEditItemModal = false">
-      <div class="modal" @click.stop>
+    <div
+      v-if="showEditItemModal && editingItem"
+      class="modal-overlay"
+      @click="showEditItemModal = false"
+    >
+      <div
+        class="modal"
+        @click.stop
+      >
         <h2>編輯販賣物品</h2>
         <form @submit.prevent="handleUpdateItem">
           <div class="form-row">
@@ -195,7 +409,7 @@
                 type="number"
                 min="1"
                 required
-              />
+              >
             </div>
             <div class="form-group">
               <label for="edit-item-price">價格 (GP，留空使用物品預設價格)</label>
@@ -204,12 +418,22 @@
                 v-model.number="editItemForm.price"
                 type="number"
                 min="0"
-              />
+              >
             </div>
           </div>
           <div class="form-actions">
-            <button type="button" @click="showEditItemModal = false" class="btn btn-secondary">取消</button>
-            <button type="submit" class="btn btn-primary" :disabled="updatingItem">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="showEditItemModal = false"
+            >
+              取消
+            </button>
+            <button
+              type="submit"
+              class="btn btn-primary"
+              :disabled="updatingItem"
+            >
               {{ updatingItem ? '更新中...' : '更新' }}
             </button>
           </div>
@@ -223,6 +447,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { api } from '../services/api';
+import { useDmMode } from '../composables/useDmMode';
 import type {
   Location,
   UpdateLocationSchema,
@@ -235,6 +460,7 @@ import type {
 
 const router = useRouter();
 const route = useRoute();
+const { isDmMode } = useDmMode();
 const location = ref<Location | null>(null);
 const npcs = ref<NPC[]>([]);
 const items = ref<Item[]>([]);
@@ -249,17 +475,19 @@ const addingItem = ref(false);
 const updatingItem = ref(false);
 const editingItem = ref<LocationItem | null>(null);
 
-const editForm = ref<UpdateLocationSchema>({
+const editForm = ref<UpdateLocationSchema & { isVisible?: boolean }>({
   name: '',
   description: '',
   type: 'general_building',
   npcId: null,
+  isVisible: false,
 });
 
-const itemForm = ref<CreateLocationItemSchema>({
+const itemForm = ref<CreateLocationItemSchema & { isVisible?: boolean }>({
   itemId: '',
   quantity: 1,
   price: null,
+  isVisible: true,
 });
 
 const editItemForm = ref<UpdateLocationItemSchema>({
@@ -285,6 +513,7 @@ const fetchLocation = async () => {
       description: location.value.description || '',
       type: location.value.type,
       npcId: location.value.npcId,
+      isVisible: (location.value as any).isVisible,
     };
     await Promise.all([fetchNPCs(), fetchItems()]);
   } catch (err) {
@@ -361,6 +590,7 @@ const handleAddItem = async () => {
       itemId: '',
       quantity: 1,
       price: null,
+      isVisible: true,
     };
   } catch (err) {
     error.value = err instanceof Error ? err.message : '新增物品失敗';
@@ -775,4 +1005,3 @@ onMounted(() => {
   margin-top: 1.5rem;
 }
 </style>
-

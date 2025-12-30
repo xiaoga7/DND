@@ -1,8 +1,10 @@
 <template>
   <div class="section-header">
-    <h2 class="section-title">{{ title }}</h2>
+    <h2 class="section-title">
+      {{ title }}
+    </h2>
     <div class="section-actions">
-      <slot name="actions"></slot>
+      <slot name="actions" />
     </div>
   </div>
 </template>

@@ -1,33 +1,99 @@
 <template>
   <div class="npcs-list">
-    <div v-if="loading" class="loading">載入中...</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
-    <div v-else class="content">
+    <div
+      v-if="loading"
+      class="loading"
+    >
+      載入中...
+    </div>
+    <div
+      v-else-if="error"
+      class="error"
+    >
+      {{ error }}
+    </div>
+    <div
+      v-else
+      class="content"
+    >
       <div class="header">
-        <button @click="goBack" class="btn btn-secondary">← 返回世界</button>
-        <button @click="showCreateModal = true" class="btn btn-primary">+ 新建 NPC</button>
+        <button
+          class="btn btn-secondary"
+          @click="goBack"
+        >
+          ← 返回世界
+        </button>
+        <button
+          class="btn btn-primary"
+          @click="showCreateModal = true"
+        >
+          + 新建 NPC
+        </button>
       </div>
 
       <h1>NPC 列表</h1>
 
-      <div v-if="npcsLoading" class="loading">載入 NPC 中...</div>
-      <div v-else-if="npcsError" class="error">{{ npcsError }}</div>
-      <div v-else-if="!npcs || npcs.length === 0" class="empty">
+      <div
+        v-if="npcsLoading"
+        class="loading"
+      >
+        載入 NPC 中...
+      </div>
+      <div
+        v-else-if="npcsError"
+        class="error"
+      >
+        {{ npcsError }}
+      </div>
+      <div
+        v-else-if="!npcs || npcs.length === 0"
+        class="empty"
+      >
         <p>還沒有 NPC。創建你的第一個 NPC 吧！</p>
       </div>
-      <div v-else class="npcs-grid">
-        <div v-for="npc in npcs" :key="npc.id" class="npc-card" @click="goToNPC(npc.id)">
-          <div v-if="npc.avatarUrl" class="npc-avatar">
-            <img :src="npc.avatarUrl" :alt="npc.name" />
+      <div
+        v-else
+        class="npcs-grid"
+      >
+        <div
+          v-for="npc in npcs"
+          :key="npc.id"
+          class="npc-card"
+          @click="goToNPC(npc.id)"
+        >
+          <div
+            v-if="npc.avatarUrl"
+            class="npc-avatar"
+          >
+            <img
+              :src="npc.avatarUrl"
+              :alt="npc.name"
+            >
           </div>
-          <div v-else class="npc-avatar-placeholder">
+          <div
+            v-else
+            class="npc-avatar-placeholder"
+          >
             <User :size="32" />
           </div>
           <div class="npc-info">
             <h3>{{ npc.name }}</h3>
-            <p v-if="npc.alias" class="npc-alias">{{ npc.alias }}</p>
-            <p v-if="npc.description" class="npc-description">{{ truncate(npc.description, 100) }}</p>
-            <div v-if="npc.factionMemberships && npc.factionMemberships.length > 0" class="npc-factions">
+            <p
+              v-if="npc.alias"
+              class="npc-alias"
+            >
+              {{ npc.alias }}
+            </p>
+            <p
+              v-if="npc.description"
+              class="npc-description"
+            >
+              {{ truncate(npc.description, 100) }}
+            </p>
+            <div
+              v-if="npc.factionMemberships && npc.factionMemberships.length > 0"
+              class="npc-factions"
+            >
               <span
                 v-for="membership in npc.factionMemberships"
                 :key="membership.id"
@@ -41,8 +107,15 @@
       </div>
 
       <!-- Create NPC Modal -->
-      <div v-if="showCreateModal" class="modal-overlay" @click="showCreateModal = false">
-        <div class="modal" @click.stop>
+      <div
+        v-if="showCreateModal"
+        class="modal-overlay"
+        @click="showCreateModal = false"
+      >
+        <div
+          class="modal"
+          @click.stop
+        >
           <h2>新建 NPC</h2>
           <form @submit.prevent="handleCreate">
             <div class="form-group">
@@ -53,7 +126,7 @@
                 type="text"
                 required
                 placeholder="NPC 名稱"
-              />
+              >
             </div>
             <div class="form-group">
               <label for="npc-alias">別名</label>
@@ -62,7 +135,7 @@
                 v-model="createForm.alias"
                 type="text"
                 placeholder="NPC 別名"
-              />
+              >
             </div>
             <div class="form-group">
               <label for="npc-description">描述</label>
@@ -71,7 +144,7 @@
                 v-model="createForm.description"
                 placeholder="NPC 描述"
                 rows="4"
-              ></textarea>
+              />
             </div>
             <div class="form-group">
               <label for="npc-avatar">頭像</label>
@@ -79,20 +152,45 @@
                 id="npc-avatar"
                 type="file"
                 accept="image/*"
-                @change="handleImageUpload"
                 class="file-input"
-              />
-              <div v-if="uploadingImage" class="upload-status">上傳中...</div>
-              <div v-if="createForm.avatarUrl" class="image-preview">
-                <img :src="createForm.avatarUrl" alt="Preview" />
-                <button type="button" @click="createForm.avatarUrl = ''" class="btn-remove-image">移除</button>
+                @change="handleImageUpload"
+              >
+              <div
+                v-if="uploadingImage"
+                class="upload-status"
+              >
+                上傳中...
+              </div>
+              <div
+                v-if="createForm.avatarUrl"
+                class="image-preview"
+              >
+                <img
+                  :src="createForm.avatarUrl"
+                  alt="Preview"
+                >
+                <button
+                  type="button"
+                  class="btn-remove-image"
+                  @click="createForm.avatarUrl = ''"
+                >
+                  移除
+                </button>
               </div>
             </div>
             <div class="form-actions">
-              <button type="button" @click="showCreateModal = false" class="btn btn-secondary">
+              <button
+                type="button"
+                class="btn btn-secondary"
+                @click="showCreateModal = false"
+              >
                 取消
               </button>
-              <button type="submit" class="btn btn-primary" :disabled="creating">
+              <button
+                type="submit"
+                class="btn btn-primary"
+                :disabled="creating"
+              >
                 {{ creating ? '創建中...' : '創建' }}
               </button>
             </div>

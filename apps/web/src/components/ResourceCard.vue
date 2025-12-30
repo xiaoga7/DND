@@ -1,11 +1,19 @@
 <template>
   <div class="resource-card">
     <div class="resource-card-header">
-      <h3 class="resource-card-title">{{ title }}</h3>
-      <span v-if="count > 0" class="resource-card-count">{{ count }}</span>
+      <h3 class="resource-card-title">
+        {{ title }}
+      </h3>
+      <span
+        v-if="count > 0"
+        class="resource-card-count"
+      >{{ count }}</span>
     </div>
     
-    <div v-if="count === 0" class="resource-card-empty">
+    <div
+      v-if="count === 0"
+      class="resource-card-empty"
+    >
       <EmptyState
         :icon="emptyIcon"
         :title="emptyTitle"
@@ -15,13 +23,29 @@
       />
     </div>
     
-    <div v-else class="resource-card-content">
-      <p v-if="description" class="resource-card-description">{{ description }}</p>
+    <div
+      v-else
+      class="resource-card-content"
+    >
+      <p
+        v-if="description"
+        class="resource-card-description"
+      >
+        {{ description }}
+      </p>
       <div class="resource-card-actions">
-        <button v-if="primaryCta" @click="primaryCta.onClick" class="btn btn-primary">
+        <button
+          v-if="primaryCta"
+          class="btn btn-primary"
+          @click="primaryCta.onClick"
+        >
           {{ primaryCta.label }}
         </button>
-        <button v-if="secondaryCta" @click="secondaryCta.onClick" class="btn btn-secondary">
+        <button
+          v-if="secondaryCta"
+          class="btn btn-secondary"
+          @click="secondaryCta.onClick"
+        >
           {{ secondaryCta.label }}
         </button>
       </div>

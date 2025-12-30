@@ -1,13 +1,40 @@
 <template>
   <div class="session-detail">
-    <div v-if="loading" class="loading">Loading...</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
-    <div v-else-if="session" class="content">
+    <div
+      v-if="loading"
+      class="loading"
+    >
+      Loading...
+    </div>
+    <div
+      v-else-if="error"
+      class="error"
+    >
+      {{ error }}
+    </div>
+    <div
+      v-else-if="session"
+      class="content"
+    >
       <div class="header">
-        <button @click="goBack" class="btn btn-secondary">← Back</button>
+        <button
+          class="btn btn-secondary"
+          @click="goBack"
+        >
+          ← Back
+        </button>
         <div class="actions">
-          <button @click="showEditModal = true" class="btn btn-primary">Edit</button>
-          <button @click="handleDelete" class="btn btn-danger" :disabled="deleting">
+          <button
+            class="btn btn-primary"
+            @click="showEditModal = true"
+          >
+            Edit
+          </button>
+          <button
+            class="btn btn-danger"
+            :disabled="deleting"
+            @click="handleDelete"
+          >
             {{ deleting ? 'Deleting...' : 'Delete' }}
           </button>
         </div>
@@ -15,15 +42,26 @@
 
       <div class="session-info">
         <h1>{{ session.title }}</h1>
-        <p v-if="session.description" class="description">{{ session.description }}</p>
+        <p
+          v-if="session.description"
+          class="description"
+        >
+          {{ session.description }}
+        </p>
         <div class="meta">
-          <div class="meta-item" v-if="session.sessionDate">
+          <div
+            v-if="session.sessionDate"
+            class="meta-item"
+          >
             <strong>Session Date:</strong> {{ formatDate(session.sessionDate) }}
           </div>
           <div class="meta-item">
             <strong>Created:</strong> {{ formatDate(session.createdAt) }}
           </div>
-          <div class="meta-item" v-if="session.sessionLogs">
+          <div
+            v-if="session.sessionLogs"
+            class="meta-item"
+          >
             <strong>Logs:</strong> {{ session.sessionLogs.length }}
           </div>
         </div>
@@ -33,25 +71,52 @@
       <div class="participants-section">
         <div class="section-header">
           <h2>參與角色</h2>
-          <button @click="showAddParticipantModal = true" class="btn btn-primary">+ 添加角色</button>
+          <button
+            class="btn btn-primary"
+            @click="showAddParticipantModal = true"
+          >
+            + 添加角色
+          </button>
         </div>
 
-        <div v-if="participantsLoading" class="loading">載入中...</div>
-        <div v-else-if="participantsError" class="error">{{ participantsError }}</div>
-        <div v-else-if="!session.participants || session.participants.length === 0" class="empty">
+        <div
+          v-if="participantsLoading"
+          class="loading"
+        >
+          載入中...
+        </div>
+        <div
+          v-else-if="participantsError"
+          class="error"
+        >
+          {{ participantsError }}
+        </div>
+        <div
+          v-else-if="!session.participants || session.participants.length === 0"
+          class="empty"
+        >
           <p>還沒有參與角色。添加角色到這個會話中！</p>
         </div>
-        <div v-else class="participants-list">
+        <div
+          v-else
+          class="participants-list"
+        >
           <div
             v-for="participant in session.participants"
             :key="participant.id"
             class="participant-card"
           >
             <div class="participant-info">
-              <h4 @click="goToPC(participant.pcId)" class="participant-name">
+              <h4
+                class="participant-name"
+                @click="goToPC(participant.pcId)"
+              >
                 {{ participant.pc?.name || 'Unknown' }}
               </h4>
-              <div class="participant-details" v-if="participant.pc">
+              <div
+                v-if="participant.pc"
+                class="participant-details"
+              >
                 <span v-if="participant.pc.race">{{ participant.pc.race }}</span>
                 <span v-if="participant.pc.class">{{ participant.pc.class }}</span>
                 <span>等級 {{ participant.pc.level }}</span>
@@ -59,9 +124,9 @@
               </div>
             </div>
             <button
-              @click="handleRemoveParticipant(participant.pcId)"
               class="btn-remove"
               :disabled="removingParticipant === participant.pcId"
+              @click="handleRemoveParticipant(participant.pcId)"
             >
               {{ removingParticipant === participant.pcId ? '移除中...' : '移除' }}
             </button>
@@ -83,37 +148,99 @@
             rows="3"
             @keydown.ctrl.enter="handleRollDice"
             @keydown.meta.enter="handleRollDice"
-          ></textarea>
+          />
           <input
             v-model="diceLabel"
             type="text"
             placeholder="標籤（選填，適用於所有骰子）"
             class="dice-label-input"
             @keyup.enter="handleRollDice"
-          />
-          <button @click="handleRollDice" class="btn btn-primary" :disabled="rollingDice">
+          >
+          <button
+            class="btn btn-primary"
+            :disabled="rollingDice"
+            @click="handleRollDice"
+          >
             {{ rollingDice ? '擲骰中...' : '擲骰' }}
           </button>
         </div>
-        <p class="dice-hint">提示：可以一次輸入多個骰子，每行一個或用逗號分隔。按 Ctrl+Enter 或點擊按鈕擲骰。</p>
+        <p class="dice-hint">
+          提示：可以一次輸入多個骰子，每行一個或用逗號分隔。按 Ctrl+Enter 或點擊按鈕擲骰。
+        </p>
 
         <div class="dice-shortcuts">
-          <button @click="quickRoll('1d20')" class="dice-shortcut-btn">d20</button>
-          <button @click="quickRoll('1d12')" class="dice-shortcut-btn">d12</button>
-          <button @click="quickRoll('1d10')" class="dice-shortcut-btn">d10</button>
-          <button @click="quickRoll('1d8')" class="dice-shortcut-btn">d8</button>
-          <button @click="quickRoll('1d6')" class="dice-shortcut-btn">d6</button>
-          <button @click="quickRoll('1d4')" class="dice-shortcut-btn">d4</button>
-          <button @click="quickRoll('1d20 adv')" class="dice-shortcut-btn">優勢</button>
-          <button @click="quickRoll('1d20 dis')" class="dice-shortcut-btn">劣勢</button>
+          <button
+            class="dice-shortcut-btn"
+            @click="quickRoll('1d20')"
+          >
+            d20
+          </button>
+          <button
+            class="dice-shortcut-btn"
+            @click="quickRoll('1d12')"
+          >
+            d12
+          </button>
+          <button
+            class="dice-shortcut-btn"
+            @click="quickRoll('1d10')"
+          >
+            d10
+          </button>
+          <button
+            class="dice-shortcut-btn"
+            @click="quickRoll('1d8')"
+          >
+            d8
+          </button>
+          <button
+            class="dice-shortcut-btn"
+            @click="quickRoll('1d6')"
+          >
+            d6
+          </button>
+          <button
+            class="dice-shortcut-btn"
+            @click="quickRoll('1d4')"
+          >
+            d4
+          </button>
+          <button
+            class="dice-shortcut-btn"
+            @click="quickRoll('1d20 adv')"
+          >
+            優勢
+          </button>
+          <button
+            class="dice-shortcut-btn"
+            @click="quickRoll('1d20 dis')"
+          >
+            劣勢
+          </button>
         </div>
 
-        <div v-if="diceRollsLoading" class="loading">載入中...</div>
-        <div v-else-if="diceRollsError" class="error">{{ diceRollsError }}</div>
-        <div v-else-if="diceRolls.length === 0" class="empty">
+        <div
+          v-if="diceRollsLoading"
+          class="loading"
+        >
+          載入中...
+        </div>
+        <div
+          v-else-if="diceRollsError"
+          class="error"
+        >
+          {{ diceRollsError }}
+        </div>
+        <div
+          v-else-if="diceRolls.length === 0"
+          class="empty"
+        >
           <p>還沒有擲骰記錄</p>
         </div>
-        <div v-else class="dice-rolls-list">
+        <div
+          v-else
+          class="dice-rolls-list"
+        >
           <div
             v-for="roll in diceRolls"
             :key="roll.id"
@@ -121,7 +248,10 @@
           >
             <div class="dice-roll-header">
               <span class="dice-notation">{{ roll.notation }}</span>
-              <span v-if="roll.label" class="dice-label">{{ roll.label }}</span>
+              <span
+                v-if="roll.label"
+                class="dice-label"
+              >{{ roll.label }}</span>
               <span class="dice-total">{{ roll.total }}</span>
             </div>
             <div class="dice-roll-details">
@@ -138,15 +268,36 @@
       <div class="logs-section">
         <div class="logs-header">
           <h2>Session Logs</h2>
-          <button @click="showCreateLogModal = true" class="btn btn-primary">+ Add Log</button>
+          <button
+            class="btn btn-primary"
+            @click="showCreateLogModal = true"
+          >
+            + Add Log
+          </button>
         </div>
 
-        <div v-if="logsLoading" class="loading">Loading logs...</div>
-        <div v-else-if="logsError" class="error">{{ logsError }}</div>
-        <div v-else-if="!logs || logs.length === 0" class="empty">
+        <div
+          v-if="logsLoading"
+          class="loading"
+        >
+          Loading logs...
+        </div>
+        <div
+          v-else-if="logsError"
+          class="error"
+        >
+          {{ logsError }}
+        </div>
+        <div
+          v-else-if="!logs || logs.length === 0"
+          class="empty"
+        >
           <p>No logs yet. Add your first log entry!</p>
         </div>
-        <div v-else class="logs-timeline">
+        <div
+          v-else
+          class="logs-timeline"
+        >
           <div
             v-for="log in sortedLogs"
             :key="log.id"
@@ -154,18 +305,33 @@
             :class="{ pinned: log.pinned }"
           >
             <div class="log-header">
-              <span class="log-type" :class="`type-${log.type}`">{{ log.type }}</span>
+              <span
+                class="log-type"
+                :class="`type-${log.type}`"
+              >{{ log.type }}</span>
               <span class="log-date">{{ formatDate(log.createdAt) }}</span>
-              <span v-if="log.pinned" class="pinned-badge">📌 Pinned</span>
+              <span
+                v-if="log.pinned"
+                class="pinned-badge"
+              >📌 Pinned</span>
             </div>
-            <div class="log-content">{{ log.content }}</div>
+            <div class="log-content">
+              {{ log.content }}
+            </div>
           </div>
         </div>
       </div>
 
       <!-- Add Participant Modal -->
-      <div v-if="showAddParticipantModal" class="modal-overlay" @click="showAddParticipantModal = false">
-        <div class="modal" @click.stop>
+      <div
+        v-if="showAddParticipantModal"
+        class="modal-overlay"
+        @click="showAddParticipantModal = false"
+      >
+        <div
+          class="modal"
+          @click.stop
+        >
           <h2>添加參與角色</h2>
           <form @submit.prevent="handleAddParticipant">
             <div class="form-group">
@@ -176,7 +342,9 @@
                 required
                 :disabled="availablePCs.length === 0"
               >
-                <option value="">選擇角色</option>
+                <option value="">
+                  選擇角色
+                </option>
                 <option
                   v-for="pc in availablePCs"
                   :key="pc.id"
@@ -185,15 +353,26 @@
                   {{ pc.name }} ({{ pc.race || '未知' }} {{ pc.class || '未知' }})
                 </option>
               </select>
-              <p v-if="availablePCs.length === 0" class="form-hint">
+              <p
+                v-if="availablePCs.length === 0"
+                class="form-hint"
+              >
                 所有角色都已參與此會話
               </p>
             </div>
             <div class="form-actions">
-              <button type="button" @click="showAddParticipantModal = false" class="btn btn-secondary">
+              <button
+                type="button"
+                class="btn btn-secondary"
+                @click="showAddParticipantModal = false"
+              >
                 取消
               </button>
-              <button type="submit" class="btn btn-primary" :disabled="addingParticipant || !selectedPCId">
+              <button
+                type="submit"
+                class="btn btn-primary"
+                :disabled="addingParticipant || !selectedPCId"
+              >
                 {{ addingParticipant ? '添加中...' : '添加' }}
               </button>
             </div>
@@ -202,8 +381,15 @@
       </div>
 
       <!-- Edit Modal -->
-      <div v-if="showEditModal" class="modal-overlay" @click="showEditModal = false">
-        <div class="modal" @click.stop>
+      <div
+        v-if="showEditModal"
+        class="modal-overlay"
+        @click="showEditModal = false"
+      >
+        <div
+          class="modal"
+          @click.stop
+        >
           <h2>Edit Session</h2>
           <form @submit.prevent="handleUpdate">
             <div class="form-group">
@@ -214,7 +400,7 @@
                 type="text"
                 required
                 placeholder="Enter session title"
-              />
+              >
             </div>
             <div class="form-group">
               <label for="edit-description">Description</label>
@@ -223,7 +409,7 @@
                 v-model="editForm.description"
                 placeholder="Enter session description"
                 rows="4"
-              ></textarea>
+              />
             </div>
             <div class="form-group">
               <label for="edit-date">Session Date</label>
@@ -231,13 +417,21 @@
                 id="edit-date"
                 v-model="editForm.sessionDate"
                 type="datetime-local"
-              />
+              >
             </div>
             <div class="form-actions">
-              <button type="button" @click="showEditModal = false" class="btn btn-secondary">
+              <button
+                type="button"
+                class="btn btn-secondary"
+                @click="showEditModal = false"
+              >
                 Cancel
               </button>
-              <button type="submit" class="btn btn-primary" :disabled="updating">
+              <button
+                type="submit"
+                class="btn btn-primary"
+                :disabled="updating"
+              >
                 {{ updating ? 'Updating...' : 'Update' }}
               </button>
             </div>
@@ -246,20 +440,45 @@
       </div>
 
       <!-- Create Log Modal -->
-      <div v-if="showCreateLogModal" class="modal-overlay" @click="showCreateLogModal = false">
-        <div class="modal" @click.stop>
+      <div
+        v-if="showCreateLogModal"
+        class="modal-overlay"
+        @click="showCreateLogModal = false"
+      >
+        <div
+          class="modal"
+          @click.stop
+        >
           <h2>Add Log Entry</h2>
           <form @submit.prevent="handleCreateLog">
             <div class="form-group">
               <label for="log-type">Type *</label>
-              <select id="log-type" v-model="createLogForm.type" required>
-                <option value="narrative">Narrative</option>
-                <option value="combat">Combat</option>
-                <option value="exploration">Exploration</option>
-                <option value="dialogue">Dialogue</option>
-                <option value="ruling">Ruling</option>
-                <option value="loot">Loot</option>
-                <option value="clue">Clue</option>
+              <select
+                id="log-type"
+                v-model="createLogForm.type"
+                required
+              >
+                <option value="narrative">
+                  Narrative
+                </option>
+                <option value="combat">
+                  Combat
+                </option>
+                <option value="exploration">
+                  Exploration
+                </option>
+                <option value="dialogue">
+                  Dialogue
+                </option>
+                <option value="ruling">
+                  Ruling
+                </option>
+                <option value="loot">
+                  Loot
+                </option>
+                <option value="clue">
+                  Clue
+                </option>
               </select>
             </div>
             <div class="form-group">
@@ -270,19 +489,30 @@
                 required
                 placeholder="Enter log content (Markdown supported)"
                 rows="6"
-              ></textarea>
+              />
             </div>
             <div class="form-group">
               <label>
-                <input type="checkbox" v-model="createLogForm.pinned" />
+                <input
+                  v-model="createLogForm.pinned"
+                  type="checkbox"
+                >
                 Pin this log
               </label>
             </div>
             <div class="form-actions">
-              <button type="button" @click="showCreateLogModal = false" class="btn btn-secondary">
+              <button
+                type="button"
+                class="btn btn-secondary"
+                @click="showCreateLogModal = false"
+              >
                 Cancel
               </button>
-              <button type="submit" class="btn btn-primary" :disabled="creatingLog">
+              <button
+                type="submit"
+                class="btn btn-primary"
+                :disabled="creatingLog"
+              >
                 {{ creatingLog ? 'Adding...' : 'Add Log' }}
               </button>
             </div>

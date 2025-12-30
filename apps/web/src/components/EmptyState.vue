@@ -1,15 +1,37 @@
 <template>
   <div class="empty-state">
-    <div v-if="icon" class="empty-state-icon">
-      <component :is="icon" :size="48" :stroke-width="1.5" />
+    <div
+      v-if="icon"
+      class="empty-state-icon"
+    >
+      <component
+        :is="icon"
+        :size="48"
+        :stroke-width="1.5"
+      />
     </div>
-    <h3 class="empty-state-title">{{ title }}</h3>
-    <p v-if="description" class="empty-state-description">{{ description }}</p>
+    <h3 class="empty-state-title">
+      {{ title }}
+    </h3>
+    <p
+      v-if="description"
+      class="empty-state-description"
+    >
+      {{ description }}
+    </p>
     <div class="empty-state-actions">
-      <button v-if="primaryAction" @click="primaryAction.onClick" class="btn btn-primary">
+      <button
+        v-if="primaryAction"
+        class="btn btn-primary"
+        @click="primaryAction.onClick"
+      >
         {{ primaryAction.label }}
       </button>
-      <button v-if="secondaryAction" @click="secondaryAction.onClick" class="btn btn-secondary">
+      <button
+        v-if="secondaryAction"
+        class="btn btn-secondary"
+        @click="secondaryAction.onClick"
+      >
         {{ secondaryAction.label }}
       </button>
     </div>

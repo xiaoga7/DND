@@ -1,11 +1,29 @@
 <template>
   <div class="session-live">
-    <div v-if="loading" class="loading">載入中...</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
-    <div v-else-if="session" class="content">
+    <div
+      v-if="loading"
+      class="loading"
+    >
+      載入中...
+    </div>
+    <div
+      v-else-if="error"
+      class="error"
+    >
+      {{ error }}
+    </div>
+    <div
+      v-else-if="session"
+      class="content"
+    >
       <div class="header">
         <h1>{{ session.name }}</h1>
-        <button @click="goBack" class="btn btn-secondary">← 返回詳情</button>
+        <button
+          class="btn btn-secondary"
+          @click="goBack"
+        >
+          ← 返回詳情
+        </button>
       </div>
 
       <div class="live-grid">
@@ -16,23 +34,35 @@
             <button
               v-for="type in logTypes"
               :key="type.value"
-              @click="handleQuickLog(type.value)"
               class="btn-log-type"
               :class="{ active: quickLogType === type.value }"
+              @click="handleQuickLog(type.value)"
             >
               {{ type.label }}
             </button>
           </div>
-          <div v-if="quickLogType" class="quick-log-form">
+          <div
+            v-if="quickLogType"
+            class="quick-log-form"
+          >
             <textarea
               v-model="quickLogContent"
               placeholder="輸入記錄內容..."
               rows="4"
               class="log-textarea"
-            ></textarea>
+            />
             <div class="form-actions">
-              <button @click="clearQuickLog" class="btn btn-secondary">取消</button>
-              <button @click="submitQuickLog" class="btn btn-primary" :disabled="addingLog || !quickLogContent.trim()">
+              <button
+                class="btn btn-secondary"
+                @click="clearQuickLog"
+              >
+                取消
+              </button>
+              <button
+                class="btn btn-primary"
+                :disabled="addingLog || !quickLogContent.trim()"
+                @click="submitQuickLog"
+              >
                 {{ addingLog ? '添加中...' : '添加記錄' }}
               </button>
             </div>
@@ -49,25 +79,65 @@
               placeholder="例如: 1d20+5, 2d6"
               class="dice-input"
               @keyup.enter="handleRollDice"
-            />
-            <button @click="handleRollDice" class="btn btn-primary" :disabled="rollingDice || !diceNotation.trim()">
+            >
+            <button
+              class="btn btn-primary"
+              :disabled="rollingDice || !diceNotation.trim()"
+              @click="handleRollDice"
+            >
               {{ rollingDice ? '擲骰中...' : '擲骰' }}
             </button>
           </div>
           <div class="quick-dice-buttons">
-            <button @click="quickRoll('1d20')" class="btn-quick-dice">d20</button>
-            <button @click="quickRoll('1d12')" class="btn-quick-dice">d12</button>
-            <button @click="quickRoll('1d10')" class="btn-quick-dice">d10</button>
-            <button @click="quickRoll('1d8')" class="btn-quick-dice">d8</button>
-            <button @click="quickRoll('1d6')" class="btn-quick-dice">d6</button>
-            <button @click="quickRoll('1d4')" class="btn-quick-dice">d4</button>
+            <button
+              class="btn-quick-dice"
+              @click="quickRoll('1d20')"
+            >
+              d20
+            </button>
+            <button
+              class="btn-quick-dice"
+              @click="quickRoll('1d12')"
+            >
+              d12
+            </button>
+            <button
+              class="btn-quick-dice"
+              @click="quickRoll('1d10')"
+            >
+              d10
+            </button>
+            <button
+              class="btn-quick-dice"
+              @click="quickRoll('1d8')"
+            >
+              d8
+            </button>
+            <button
+              class="btn-quick-dice"
+              @click="quickRoll('1d6')"
+            >
+              d6
+            </button>
+            <button
+              class="btn-quick-dice"
+              @click="quickRoll('1d4')"
+            >
+              d4
+            </button>
           </div>
-          <div v-if="lastDiceRoll" class="last-roll">
+          <div
+            v-if="lastDiceRoll"
+            class="last-roll"
+          >
             <div class="roll-result">
               <span class="roll-label">{{ lastDiceRoll.label || lastDiceRoll.notation }}</span>
               <span class="roll-total">{{ lastDiceRoll.total }}</span>
             </div>
-            <div v-if="lastDiceRoll.individualRolls.length > 1" class="roll-details">
+            <div
+              v-if="lastDiceRoll.individualRolls.length > 1"
+              class="roll-details"
+            >
               ({{ lastDiceRoll.individualRolls.join(', ') }})
             </div>
           </div>
@@ -82,28 +152,46 @@
               placeholder="描述場景，例如：一個陰暗的地牢，牆上掛著火把..."
               rows="3"
               class="scene-textarea"
-            ></textarea>
+            />
             <button
-              @click="handleGenerateScene"
               class="btn btn-primary"
               :disabled="generatingScene || !scenePrompt.trim()"
+              @click="handleGenerateScene"
             >
               {{ generatingScene ? '生成中...' : '生成場景' }}
             </button>
           </div>
-          <div v-if="latestScene" class="scene-display">
+          <div
+            v-if="latestScene"
+            class="scene-display"
+          >
             <img
               :src="getImageUrl(latestScene.imageUrl)"
               :alt="latestScene.prompt || '場景圖'"
               class="scene-image"
-            />
-            <p v-if="latestScene.prompt" class="scene-prompt">{{ latestScene.prompt }}</p>
+            >
+            <p
+              v-if="latestScene.prompt"
+              class="scene-prompt"
+            >
+              {{ latestScene.prompt }}
+            </p>
           </div>
-          <div v-else-if="sceneGenerations.length > 0" class="scene-loading">
-            <div v-for="gen in sceneGenerations" :key="gen.id" class="generation-status">
+          <div
+            v-else-if="sceneGenerations.length > 0"
+            class="scene-loading"
+          >
+            <div
+              v-for="gen in sceneGenerations"
+              :key="gen.id"
+              class="generation-status"
+            >
               <span v-if="gen.status === 'queued'">⏳ 排隊中...</span>
               <span v-else-if="gen.status === 'running'">🎨 生成中...</span>
-              <span v-else-if="gen.status === 'failed'" class="error">❌ 生成失敗: {{ gen.error }}</span>
+              <span
+                v-else-if="gen.status === 'failed'"
+                class="error"
+              >❌ 生成失敗: {{ gen.error }}</span>
             </div>
           </div>
         </div>
@@ -111,10 +199,16 @@
         <!-- Party Section -->
         <div class="section party-section">
           <h2>隊伍</h2>
-          <div v-if="!participants || participants.length === 0" class="empty">
+          <div
+            v-if="!participants || participants.length === 0"
+            class="empty"
+          >
             <p>還沒有參與者</p>
           </div>
-          <div v-else class="party-list">
+          <div
+            v-else
+            class="party-list"
+          >
             <div
               v-for="participant in participants"
               :key="participant.id"
@@ -128,28 +222,38 @@
                 <div class="stat-item">
                   <label>HP</label>
                   <div class="hp-controls">
-                    <button @click="adjustHP(participant.pc!.id, -1)" class="btn-hp">-1</button>
+                    <button
+                      class="btn-hp"
+                      @click="adjustHP(participant.pc!.id, -1)"
+                    >
+                      -1
+                    </button>
                     <input
                       :value="participant.pc!.hpCurrent"
-                      @change="updateHP(participant.pc!.id, $event)"
                       type="number"
                       class="hp-input"
                       min="0"
                       :max="participant.pc!.hpMax"
-                    />
+                      @change="updateHP(participant.pc!.id, $event)"
+                    >
                     <span class="hp-max">/ {{ participant.pc!.hpMax }}</span>
-                    <button @click="adjustHP(participant.pc!.id, 1)" class="btn-hp">+1</button>
+                    <button
+                      class="btn-hp"
+                      @click="adjustHP(participant.pc!.id, 1)"
+                    >
+                      +1
+                    </button>
                   </div>
                 </div>
                 <div class="stat-item">
                   <label>AC</label>
                   <input
                     :value="participant.pc!.ac"
-                    @change="updateAC(participant.pc!.id, $event)"
                     type="number"
                     class="ac-input"
                     min="0"
-                  />
+                    @change="updateAC(participant.pc!.id, $event)"
+                  >
                 </div>
               </div>
             </div>
