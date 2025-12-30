@@ -1,0 +1,22 @@
+{
+  "name": "dnd-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @dnd/shared build && pnpm --filter ./apps/* --parallel dev",
+    "build": "pnpm --filter @dnd/shared build && pnpm --filter ./apps/* build",
+    "lint": "pnpm --filter ./apps/* lint",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\""
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "prettier": "^3.1.1",
+    "typescript": "^5.3.3"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "pnpm": ">=8.0.0"
+  }
+}
+

@@ -1,0 +1,2 @@
+-- Migration already applied manually
+-- Tables created: session_participants, character_change_logs
