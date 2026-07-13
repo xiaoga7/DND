@@ -54,6 +54,7 @@ export interface SessionLog {
   content: string;
   type: LogType;
   pinned: boolean;
+  isRevealed: boolean;
   createdAt: string;
 }
 
@@ -72,6 +73,8 @@ export interface PC {
   name: string;
   race: string | null;
   class: string | null;
+  background: string | null;
+  backgroundFeature: string | null;
   level: number;
   profBonus: number | null;
   str: number;
@@ -86,8 +89,18 @@ export interface PC {
   speed: number;
   skillsProficient: string[];
   savesProficient: string[];
+  raceTraits: string[];
+  classTraits: string[];
+  backgroundTraits: string[];
+  personalityTraits: string[];
+  ideals: string | null;
+  bonds: string | null;
+  flaws: string | null;
+  appearanceTraits: string[];
   inventory: string[];
   notes: string | null;
+  userId: string | null;
+  user?: { id: string; username: string; role: string } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -109,6 +122,7 @@ export interface Map {
   name: string;
   description: string | null;
   imageUrl: string | null;
+  isRevealed: boolean;
   createdAt: string;
   updatedAt: string;
   childMaps?: Map[];
@@ -139,6 +153,7 @@ export interface MapMarker {
   };
   linkedEntityType: 'pc' | 'npc' | 'faction' | 'session' | null;
   linkedEntityId: string | null;
+  isRevealed: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -182,6 +197,7 @@ export interface NPC {
   motive: string | null;
   secret: string | null;
   avatarUrl: string | null;
+  isRevealed: boolean;
   createdAt: string;
   updatedAt: string;
   factionMemberships?: NPCFactionMembership[];
@@ -254,6 +270,28 @@ export interface Monster {
   updatedAt: string;
 }
 
+export interface LoreEntry {
+  id: string;
+  categoryId: string;
+  title: string;
+  body: string;
+  isRevealed: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LoreCategory {
+  id: string;
+  worldId: string;
+  name: string;
+  description: string | null;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+  entries?: LoreEntry[];
+}
+
 export interface Item {
   id: string;
   worldId: string;
@@ -268,6 +306,7 @@ export interface Item {
   cursed: boolean;
   imageUrl: string | null;
   notes: string | null;
+  isRevealed: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -283,6 +322,7 @@ export interface Location {
   npcId: string | null;
   x: number;
   y: number;
+  isRevealed: boolean;
   createdAt: string;
   updatedAt: string;
   npc?: NPC | null;
@@ -298,5 +338,44 @@ export interface LocationItem {
   createdAt: string;
   updatedAt: string;
   item?: Item;
+}
+
+export type EncounterStatus = 'preparing' | 'active' | 'ended';
+export type CombatantKind = 'pc' | 'monster';
+
+export interface EncounterCombatant {
+  id: string;
+  encounterId: string;
+  kind: CombatantKind;
+  pcId: string | null;
+  monsterId: string | null;
+  name: string;
+  hpCurrent: number;
+  hpMax: number;
+  ac: number;
+  initiative: number;
+  tokenX: number | null;
+  tokenY: number | null;
+  tokenColor: string | null;
+  isHidden: boolean;
+  conditions: string[];
+  createdAt: string;
+  updatedAt: string;
+  pc?: PC | null;
+  monster?: Monster | null;
+}
+
+export interface Encounter {
+  id: string;
+  sessionId: string;
+  mapId: string | null;
+  name: string;
+  status: EncounterStatus;
+  round: number;
+  turnIndex: number;
+  createdAt: string;
+  updatedAt: string;
+  map?: Map | null;
+  combatants?: EncounterCombatant[];
 }
 

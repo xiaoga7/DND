@@ -5,7 +5,10 @@
     <div v-else class="content">
       <div class="header">
         <button @click="goBack" class="btn btn-secondary">← 回到世界</button>
-        <button @click="showCreateModal = true" class="btn btn-primary">+ 新增派系</button>
+        <div class="header-actions">
+          <button type="button" class="btn btn-secondary" @click="openFactionMdImport">Markdown 匯入</button>
+          <button @click="showCreateModal = true" class="btn btn-primary">+ 新增派系</button>
+        </div>
       </div>
 
       <div class="factions-container">
@@ -48,6 +51,27 @@
               <h3>{{ selectedFaction.name }}</h3>
               <p v-if="selectedFaction.description">{{ selectedFaction.description }}</p>
             </div>
+
+            <div class="faction-npcs-block">
+              <h4 class="faction-npcs-title">所屬 NPC</h4>
+              <div v-if="npcsForSelectedFaction.length === 0" class="empty faction-npcs-empty">
+                <p>尚無 NPC 隸屬此派系</p>
+              </div>
+              <ul v-else class="faction-npc-list">
+                <li
+                  v-for="row in npcsForSelectedFaction"
+                  :key="row.npc.id"
+                  class="faction-npc-item"
+                  @click="goToNPC(row.npc.id)"
+                >
+                  <span class="faction-npc-name">{{ row.npc.name }}</span>
+                  <span v-if="row.npc.alias" class="faction-npc-alias">{{ row.npc.alias }}</span>
+                  <span v-if="row.roleTitle" class="faction-npc-role">{{ row.roleTitle }}</span>
+                  <span v-if="row.loyalty != null" class="faction-npc-loyalty">忠誠 {{ row.loyalty }}</span>
+                </li>
+              </ul>
+            </div>
+
             <div v-if="relations.length === 0" class="empty">
               <p>這個派系還沒有關係</p>
             </div>
@@ -103,6 +127,18 @@
         </div>
       </div>
     </div>
+
+    <MarkdownImportModal
+      v-model:show="showImportMdModal"
+      v-model:text="importMdText"
+      title="從 Markdown 匯入（新建派系）"
+      hint="貼上後按「套用並開啟新建表單」，確認後按「建立」。上層派系可填 UUID 或與現有派系完全一致的名稱。"
+      :example-text="FACTION_MARKDOWN_EXAMPLE"
+      example-filename="faction-example.md"
+      :error="importMdError"
+      placeholder="# 派系名稱&#10;&#10;上層派系名: …&#10;…"
+      @apply="applyFactionMdImport"
+    />
 
     <!-- Create Faction Modal -->
     <div v-if="showCreateModal" class="modal-overlay" @click="showCreateModal = false">
@@ -276,8 +312,12 @@ import type {
   CreateFactionRelationSchema,
   UpdateFactionRelationSchema,
   RelationType,
+  NPC,
 } from '@dnd/shared';
 import FactionTreeNode from '../components/FactionTreeNode.vue';
+import MarkdownImportModal from '../components/MarkdownImportModal.vue';
+import { parseFactionMarkdown } from '../lib/parseEntityMarkdown';
+import { FACTION_MARKDOWN_EXAMPLE } from '../lib/entityMarkdownExamples';
 
 const router = useRouter();
 const route = useRoute();
@@ -285,6 +325,7 @@ const worldId = route.params.id as string;
 
 const factions = ref<Faction[]>([]);
 const relations = ref<FactionRelation[]>([]);
+const worldNpcs = ref<NPC[]>([]);
 const selectedFaction = ref<Faction | null>(null);
 const loading = ref(true);
 const error = ref<string | null>(null);
@@ -296,6 +337,9 @@ const creatingRelation = ref(false);
 const updatingRelation = ref(false);
 const createParentFactionId = ref<string | null>(null);
 const editingRelation = ref<FactionRelation | null>(null);
+const showImportMdModal = ref(false);
+const importMdText = ref('');
+const importMdError = ref<string | null>(null);
 
 const createForm = ref<CreateFactionSchema>({
   name: '',
@@ -325,11 +369,31 @@ const availableFactions = computed(() => {
   return factions.value.filter((f) => f.id !== selectedFaction.value!.id);
 });
 
+/** 所選派系下的 NPC（含該派系之 membership 的職稱／忠誠度） */
+const npcsForSelectedFaction = computed(() => {
+  const f = selectedFaction.value;
+  if (!f) return [];
+  const out: { npc: NPC; roleTitle: string | null; loyalty: number }[] = [];
+  for (const npc of worldNpcs.value) {
+    const m = npc.factionMemberships?.find((mem) => mem.factionId === f.id);
+    if (m) {
+      out.push({ npc, roleTitle: m.roleTitle ?? null, loyalty: m.loyalty });
+    }
+  }
+  out.sort((a, b) => a.npc.name.localeCompare(b.npc.name, 'zh-Hant'));
+  return out;
+});
+
 const fetchFactions = async () => {
   loading.value = true;
   error.value = null;
   try {
-    factions.value = await api.getWorldFactions(worldId);
+    const [factionList, npcList] = await Promise.all([
+      api.getWorldFactions(worldId),
+      api.getWorldNPCs(worldId),
+    ]);
+    factions.value = factionList;
+    worldNpcs.value = npcList;
     if (selectedFaction.value) {
       // Refresh selected faction
       const updated = factions.value.find((f) => f.id === selectedFaction.value!.id);
@@ -364,6 +428,36 @@ const selectFaction = (factionId: string) => {
     fetchRelations();
   }
 };
+
+function openFactionMdImport() {
+  importMdError.value = null;
+  importMdText.value = '';
+  showImportMdModal.value = true;
+}
+
+function applyFactionMdImport() {
+  importMdError.value = null;
+  const raw = importMdText.value.trim();
+  if (!raw) {
+    importMdError.value = '請貼上 Markdown 內容';
+    return;
+  }
+  const parsed = parseFactionMarkdown(raw, {
+    factions: factions.value.map((f) => ({ id: f.id, name: f.name })),
+  });
+  if (!parsed.name?.trim()) {
+    importMdError.value = '請提供名稱（第一行 # 標題或「名稱:」）';
+    return;
+  }
+  createForm.value = {
+    name: parsed.name.trim(),
+    description: (parsed.description ?? '').trim(),
+    parentFactionId: null,
+  };
+  createParentFactionId.value = parsed.parentFactionId ?? null;
+  showImportMdModal.value = false;
+  showCreateModal.value = true;
+}
 
 const handleCreateChild = (parentFactionId: string) => {
   createParentFactionId.value = parentFactionId;
@@ -484,6 +578,10 @@ const goBack = () => {
   router.push(`/worlds/${worldId}`);
 };
 
+const goToNPC = (npcId: string) => {
+  router.push(`/npcs/${npcId}`);
+};
+
 onMounted(() => {
   fetchFactions();
 });
@@ -512,6 +610,13 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 2rem;
+}
+
+.header-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .factions-container {
@@ -574,6 +679,79 @@ onMounted(() => {
 
 .selected-faction-info p {
   color: #666;
+}
+
+.faction-npcs-block {
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #eee;
+}
+
+.faction-npcs-title {
+  margin: 0 0 0.75rem 0;
+  font-size: 1rem;
+  color: #2c3e50;
+}
+
+.faction-npcs-empty {
+  padding: 0.75rem 0;
+  text-align: left;
+  color: #999;
+}
+
+.faction-npcs-empty p {
+  margin: 0;
+}
+
+.faction-npc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.faction-npc-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1rem;
+  padding: 0.65rem 0.75rem;
+  background: #f8faf9;
+  border-radius: 6px;
+  border: 1px solid #e8eee9;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.faction-npc-item:hover {
+  border-color: #42b983;
+  box-shadow: 0 1px 4px rgba(66, 185, 131, 0.15);
+}
+
+.faction-npc-name {
+  font-weight: 600;
+  color: #2c3e50;
+}
+
+.faction-npc-alias {
+  font-size: 0.85rem;
+  color: #888;
+}
+
+.faction-npc-role {
+  font-size: 0.85rem;
+  color: #1976d2;
+  background: #e3f2fd;
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+}
+
+.faction-npc-loyalty {
+  font-size: 0.8rem;
+  color: #666;
+  margin-left: auto;
 }
 
 .relations-table-container {

@@ -126,16 +126,12 @@ async function handlePortraitGeneration(requestJson: Record<string, unknown>, im
   }
 
   if (entityType === 'pc') {
-    // 真正做法：pc 表加 avatarUrl 或 avatarGenerationId
-    await prisma.pc.update({
-      where: { id: entityId },
-      data: { avatarUrl: imageUrl }, // 前提是 schema 已經有 avatarUrl
-    });
+    // PC 目前 schema 尚未有 avatarUrl 欄位；先不寫回，保留 generation.resultJson 即可
     return;
   }
 
   // 注意：這裡 model 名稱要跟你的 Prisma client 一致（npc / nPC）
-  await prisma.npc.update({
+  await prisma.nPC.update({
     where: { id: entityId },
     data: { avatarUrl: imageUrl },
   });

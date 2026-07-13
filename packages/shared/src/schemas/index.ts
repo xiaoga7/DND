@@ -6,6 +6,24 @@ export const healthResponseSchema = z.object({
 
 export type HealthResponseSchema = z.infer<typeof healthResponseSchema>;
 
+// User & Auth schemas
+export const userRoleSchema = z.enum(['PLAYER', 'DM']);
+export type UserRole = z.infer<typeof userRoleSchema>;
+
+export const loginSchema = z.object({
+  username: z.string().min(1, 'Username is required'),
+  password: z.string().min(1, 'Password is required'),
+});
+
+export const registerSchema = z.object({
+  username: z.string().min(1, 'Username is required'),
+  password: z.string().min(6, 'Password must be at least 6 characters'),
+  role: userRoleSchema.default('PLAYER'),
+});
+
+export type LoginSchema = z.infer<typeof loginSchema>;
+export type RegisterSchema = z.infer<typeof registerSchema>;
+
 // World schemas
 export const createWorldSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -17,8 +35,8 @@ export const updateWorldSchema = z.object({
   description: z.string().optional(),
 });
 
-export type CreateWorldSchema = z.infer<typeof createWorldSchema>;
-export type UpdateWorldSchema = z.infer<typeof updateWorldSchema>;
+export type CreateWorldSchema = z.input<typeof createWorldSchema>;
+export type UpdateWorldSchema = z.input<typeof updateWorldSchema>;
 
 // Session schemas
 export const logTypeSchema = z.enum(['narrative', 'combat', 'exploration', 'dialogue', 'ruling', 'loot', 'clue']);
@@ -39,11 +57,20 @@ export const createSessionLogSchema = z.object({
   content: z.string().min(1, 'Content is required'),
   type: logTypeSchema.default('narrative'),
   pinned: z.boolean().default(false),
+  isRevealed: z.boolean().default(true),
 });
 
-export type CreateSessionSchema = z.infer<typeof createSessionSchema>;
-export type UpdateSessionSchema = z.infer<typeof updateSessionSchema>;
-export type CreateSessionLogSchema = z.infer<typeof createSessionLogSchema>;
+export const updateSessionLogSchema = z.object({
+  content: z.string().min(1).optional(),
+  type: logTypeSchema.optional(),
+  pinned: z.boolean().optional(),
+  isRevealed: z.boolean().optional(),
+});
+
+export type CreateSessionSchema = z.input<typeof createSessionSchema>;
+export type UpdateSessionSchema = z.input<typeof updateSessionSchema>;
+export type CreateSessionLogSchema = z.input<typeof createSessionLogSchema>;
+export type UpdateSessionLogSchema = z.input<typeof updateSessionLogSchema>;
 
 // PC schemas
 export const abilitiesSchema = z.object({
@@ -59,6 +86,8 @@ export const createPCSchema = z.object({
   name: z.string().min(1, 'Name is required'),
   race: z.string().optional(),
   class: z.string().optional(),
+  background: z.string().optional(),
+  backgroundFeature: z.string().optional(),
   level: z.number().min(1).max(20).default(1),
   profBonus: z.number().min(2).max(6).optional(),
   str: z.number().min(1).max(30).default(10),
@@ -73,14 +102,25 @@ export const createPCSchema = z.object({
   speed: z.number().min(0).default(30),
   skillsProficient: z.array(z.string()).default([]),
   savesProficient: z.array(z.string()).default([]),
+  raceTraits: z.array(z.string()).default([]),
+  classTraits: z.array(z.string()).default([]),
+  backgroundTraits: z.array(z.string()).default([]),
+  personalityTraits: z.array(z.string()).default([]),
+  ideals: z.string().optional(),
+  bonds: z.string().optional(),
+  flaws: z.string().optional(),
+  appearanceTraits: z.array(z.string()).default([]),
   inventory: z.array(z.string()).default([]),
   notes: z.string().optional(),
+  userId: z.string().uuid().optional().nullable(),
 });
 
 export const updatePCSchema = z.object({
   name: z.string().min(1).optional(),
   race: z.string().optional().nullable(),
   class: z.string().optional().nullable(),
+  background: z.string().optional().nullable(),
+  backgroundFeature: z.string().optional().nullable(),
   level: z.number().min(1).max(20).optional(),
   profBonus: z.number().min(2).max(6).optional().nullable(),
   str: z.number().min(1).max(30).optional(),
@@ -95,20 +135,29 @@ export const updatePCSchema = z.object({
   speed: z.number().min(0).optional(),
   skillsProficient: z.array(z.string()).optional(),
   savesProficient: z.array(z.string()).optional(),
+  raceTraits: z.array(z.string()).optional(),
+  classTraits: z.array(z.string()).optional(),
+  backgroundTraits: z.array(z.string()).optional(),
+  personalityTraits: z.array(z.string()).optional(),
+  ideals: z.string().optional().nullable(),
+  bonds: z.string().optional().nullable(),
+  flaws: z.string().optional().nullable(),
+  appearanceTraits: z.array(z.string()).optional(),
   inventory: z.array(z.string()).optional(),
   notes: z.string().optional().nullable(),
+  userId: z.string().uuid().optional().nullable(),
   sessionId: z.string().optional(), // For change log tracking
 });
 
-export type CreatePCSchema = z.infer<typeof createPCSchema>;
-export type UpdatePCSchema = z.infer<typeof updatePCSchema>;
+export type CreatePCSchema = z.input<typeof createPCSchema>;
+export type UpdatePCSchema = z.input<typeof updatePCSchema>;
 
 // Session Participant schemas
 export const addParticipantSchema = z.object({
   pcId: z.string().min(1, 'PC ID is required'),
 });
 
-export type AddParticipantSchema = z.infer<typeof addParticipantSchema>;
+export type AddParticipantSchema = z.input<typeof addParticipantSchema>;
 
 // Dice roll schemas
 export const rollDiceSchema = z.object({
@@ -116,7 +165,7 @@ export const rollDiceSchema = z.object({
   label: z.string().optional(),
 });
 
-export type RollDiceSchema = z.infer<typeof rollDiceSchema>;
+export type RollDiceSchema = z.input<typeof rollDiceSchema>;
 
 // Map schemas
 export const createMapSchema = z.object({
@@ -124,6 +173,7 @@ export const createMapSchema = z.object({
   description: z.string().optional(),
   imageUrl: z.string().url().optional().nullable(),
   parentMapId: z.string().optional().nullable(),
+  isRevealed: z.boolean().default(false),
 });
 
 export const updateMapSchema = z.object({
@@ -131,6 +181,7 @@ export const updateMapSchema = z.object({
   description: z.string().optional().nullable(),
   imageUrl: z.string().url().optional().nullable(),
   parentMapId: z.string().optional().nullable(),
+  isRevealed: z.boolean().optional(),
 });
 
 export const createMapLayerSchema = z.object({
@@ -157,20 +208,22 @@ export const createMapMarkerSchema = z.object({
   dataJson: mapMarkerDataJsonSchema,
   linkedEntityType: z.enum(['pc', 'npc', 'faction', 'session']).optional().nullable(),
   linkedEntityId: z.string().optional().nullable(),
+  isRevealed: z.boolean().default(false),
 });
 
 export const updateMapMarkerSchema = z.object({
   dataJson: mapMarkerDataJsonSchema.optional(),
   linkedEntityType: z.enum(['pc', 'npc', 'faction', 'session']).optional().nullable(),
   linkedEntityId: z.string().optional().nullable(),
+  isRevealed: z.boolean().optional(),
 });
 
-export type CreateMapSchema = z.infer<typeof createMapSchema>;
-export type UpdateMapSchema = z.infer<typeof updateMapSchema>;
-export type CreateMapLayerSchema = z.infer<typeof createMapLayerSchema>;
-export type UpdateMapLayerSchema = z.infer<typeof updateMapLayerSchema>;
-export type CreateMapMarkerSchema = z.infer<typeof createMapMarkerSchema>;
-export type UpdateMapMarkerSchema = z.infer<typeof updateMapMarkerSchema>;
+export type CreateMapSchema = z.input<typeof createMapSchema>;
+export type UpdateMapSchema = z.input<typeof updateMapSchema>;
+export type CreateMapLayerSchema = z.input<typeof createMapLayerSchema>;
+export type UpdateMapLayerSchema = z.input<typeof updateMapLayerSchema>;
+export type CreateMapMarkerSchema = z.input<typeof createMapMarkerSchema>;
+export type UpdateMapMarkerSchema = z.input<typeof updateMapMarkerSchema>;
 export type MapMarkerDataJson = z.infer<typeof mapMarkerDataJsonSchema>;
 
 // Faction schemas
@@ -201,10 +254,10 @@ export const updateFactionRelationSchema = z.object({
   note: z.string().optional().nullable(),
 });
 
-export type CreateFactionSchema = z.infer<typeof createFactionSchema>;
-export type UpdateFactionSchema = z.infer<typeof updateFactionSchema>;
-export type CreateFactionRelationSchema = z.infer<typeof createFactionRelationSchema>;
-export type UpdateFactionRelationSchema = z.infer<typeof updateFactionRelationSchema>;
+export type CreateFactionSchema = z.input<typeof createFactionSchema>;
+export type UpdateFactionSchema = z.input<typeof updateFactionSchema>;
+export type CreateFactionRelationSchema = z.input<typeof createFactionRelationSchema>;
+export type UpdateFactionRelationSchema = z.input<typeof updateFactionRelationSchema>;
 export type RelationTypeSchema = z.infer<typeof relationTypeSchema>;
 
 // NPC schemas
@@ -217,6 +270,12 @@ export const createNPCSchema = z.object({
   motive: z.string().optional(),
   secret: z.string().optional(),
   avatarUrl: z.string().url().optional().nullable(),
+  isRevealed: z.boolean().default(false),
+  /** 建立時一併加入派系（可選） */
+  factionId: z.string().uuid().optional().nullable(),
+  factionRoleTitle: z.string().optional(),
+  factionLoyalty: z.number().min(0).max(100).optional(),
+  factionNote: z.string().optional(),
 });
 
 export const updateNPCSchema = z.object({
@@ -228,6 +287,7 @@ export const updateNPCSchema = z.object({
   motive: z.string().optional().nullable(),
   secret: z.string().optional().nullable(),
   avatarUrl: z.string().url().optional().nullable(),
+  isRevealed: z.boolean().optional(),
 });
 
 export const createNPCFactionMembershipSchema = z.object({
@@ -243,10 +303,10 @@ export const updateNPCFactionMembershipSchema = z.object({
   note: z.string().optional().nullable(),
 });
 
-export type CreateNPCSchema = z.infer<typeof createNPCSchema>;
-export type UpdateNPCSchema = z.infer<typeof updateNPCSchema>;
-export type CreateNPCFactionMembershipSchema = z.infer<typeof createNPCFactionMembershipSchema>;
-export type UpdateNPCFactionMembershipSchema = z.infer<typeof updateNPCFactionMembershipSchema>;
+export type CreateNPCSchema = z.input<typeof createNPCSchema>;
+export type UpdateNPCSchema = z.input<typeof updateNPCSchema>;
+export type CreateNPCFactionMembershipSchema = z.input<typeof createNPCFactionMembershipSchema>;
+export type UpdateNPCFactionMembershipSchema = z.input<typeof updateNPCFactionMembershipSchema>;
 
 // Monster schemas
 export const createMonsterSchema = z.object({
@@ -301,8 +361,8 @@ export const updateMonsterSchema = z.object({
   notes: z.string().optional().nullable(),
 });
 
-export type CreateMonsterSchema = z.infer<typeof createMonsterSchema>;
-export type UpdateMonsterSchema = z.infer<typeof updateMonsterSchema>;
+export type CreateMonsterSchema = z.input<typeof createMonsterSchema>;
+export type UpdateMonsterSchema = z.input<typeof updateMonsterSchema>;
 
 // Item schemas
 export const createItemSchema = z.object({
@@ -317,6 +377,7 @@ export const createItemSchema = z.object({
   cursed: z.boolean().default(false),
   imageUrl: z.string().url().optional().nullable(),
   notes: z.string().optional(),
+  isRevealed: z.boolean().default(false),
 });
 
 export const updateItemSchema = z.object({
@@ -331,10 +392,43 @@ export const updateItemSchema = z.object({
   cursed: z.boolean().optional(),
   imageUrl: z.string().url().optional().nullable(),
   notes: z.string().optional().nullable(),
+  isRevealed: z.boolean().optional(),
 });
 
-export type CreateItemSchema = z.infer<typeof createItemSchema>;
-export type UpdateItemSchema = z.infer<typeof updateItemSchema>;
+export type CreateItemSchema = z.input<typeof createItemSchema>;
+export type UpdateItemSchema = z.input<typeof updateItemSchema>;
+
+// Lore (百科) schemas
+export const createLoreCategorySchema = z.object({
+  name: z.string().min(1, 'Name is required'),
+  description: z.string().optional(),
+  sortOrder: z.number().int().default(0),
+});
+
+export const updateLoreCategorySchema = z.object({
+  name: z.string().min(1, 'Name is required').optional(),
+  description: z.string().optional().nullable(),
+  sortOrder: z.number().int().optional(),
+});
+
+export const createLoreEntrySchema = z.object({
+  title: z.string().min(1, 'Title is required'),
+  body: z.string().optional(),
+  isRevealed: z.boolean().default(false),
+  sortOrder: z.number().int().default(0),
+});
+
+export const updateLoreEntrySchema = z.object({
+  title: z.string().min(1, 'Title is required').optional(),
+  body: z.string().optional().nullable(),
+  isRevealed: z.boolean().optional(),
+  sortOrder: z.number().int().optional(),
+});
+
+export type CreateLoreCategorySchema = z.input<typeof createLoreCategorySchema>;
+export type UpdateLoreCategorySchema = z.input<typeof updateLoreCategorySchema>;
+export type CreateLoreEntrySchema = z.input<typeof createLoreEntrySchema>;
+export type UpdateLoreEntrySchema = z.input<typeof updateLoreEntrySchema>;
 
 // Location schemas
 export const locationTypeSchema = z.enum(['general_building', 'functional_building', 'shop', 'tavern', 'inn', 'temple', 'guild', 'residence', 'dungeon', 'landmark', 'other']);
@@ -346,6 +440,7 @@ export const createLocationSchema = z.object({
   npcId: z.string().uuid().optional().nullable(),
   x: z.number().min(0).max(100).default(0),
   y: z.number().min(0).max(100).default(0),
+  isRevealed: z.boolean().default(false),
 });
 
 export const updateLocationSchema = z.object({
@@ -355,6 +450,7 @@ export const updateLocationSchema = z.object({
   npcId: z.string().uuid().optional().nullable(),
   x: z.number().min(0).max(100).optional(),
   y: z.number().min(0).max(100).optional(),
+  isRevealed: z.boolean().optional(),
 });
 
 export const createLocationItemSchema = z.object({
@@ -368,10 +464,10 @@ export const updateLocationItemSchema = z.object({
   price: z.number().min(0).optional().nullable(),
 });
 
-export type CreateLocationSchema = z.infer<typeof createLocationSchema>;
-export type UpdateLocationSchema = z.infer<typeof updateLocationSchema>;
-export type CreateLocationItemSchema = z.infer<typeof createLocationItemSchema>;
-export type UpdateLocationItemSchema = z.infer<typeof updateLocationItemSchema>;
+export type CreateLocationSchema = z.input<typeof createLocationSchema>;
+export type UpdateLocationSchema = z.input<typeof updateLocationSchema>;
+export type CreateLocationItemSchema = z.input<typeof createLocationItemSchema>;
+export type UpdateLocationItemSchema = z.input<typeof updateLocationItemSchema>;
 export type LocationTypeSchema = z.infer<typeof locationTypeSchema>;
 
 // Generation schemas
@@ -383,6 +479,71 @@ export const createGenerationSchema = z.object({
   requestJson: z.record(z.unknown()), // e.g., { prompt: "...", mapId?: "...", entityId?: "..." }
 });
 
-export type CreateGenerationSchema = z.infer<typeof createGenerationSchema>;
+export type CreateGenerationSchema = z.input<typeof createGenerationSchema>;
 export type GenerationKindSchema = z.infer<typeof generationKindSchema>;
 
+// Story analysis schemas
+export const analyzeStorySchema = z.object({
+  storyContent: z.string().min(1, 'Story content is required'),
+});
+export type AnalyzeStorySchema = z.input<typeof analyzeStorySchema>;
+
+// Combat / Encounter schemas
+export const encounterStatusSchema = z.enum(['preparing', 'active', 'ended']);
+export const combatantKindSchema = z.enum(['pc', 'monster']);
+
+export const createEncounterSchema = z.object({
+  name: z.string().min(1).default('戰鬥'),
+  mapId: z.string().uuid().optional().nullable(),
+  includeParticipants: z.boolean().default(true),
+  monsters: z
+    .array(
+      z.object({
+        monsterId: z.string().uuid(),
+        count: z.number().int().min(1).max(20).default(1),
+      })
+    )
+    .default([]),
+});
+
+export const updateEncounterSchema = z.object({
+  name: z.string().min(1).optional(),
+  mapId: z.string().uuid().optional().nullable(),
+  status: encounterStatusSchema.optional(),
+  round: z.number().int().min(1).optional(),
+  turnIndex: z.number().int().min(0).optional(),
+});
+
+export const createCombatantSchema = z.object({
+  kind: combatantKindSchema,
+  pcId: z.string().uuid().optional().nullable(),
+  monsterId: z.string().uuid().optional().nullable(),
+  name: z.string().min(1),
+  hpCurrent: z.number().int().min(0),
+  hpMax: z.number().int().min(1),
+  ac: z.number().int().min(0).default(10),
+  initiative: z.number().int().default(0),
+  tokenX: z.number().min(0).max(100).optional().nullable(),
+  tokenY: z.number().min(0).max(100).optional().nullable(),
+  tokenColor: z.string().optional().nullable(),
+  isHidden: z.boolean().default(false),
+  conditions: z.array(z.string()).default([]),
+});
+
+export const updateCombatantSchema = z.object({
+  name: z.string().min(1).optional(),
+  hpCurrent: z.number().int().min(0).optional(),
+  hpMax: z.number().int().min(1).optional(),
+  ac: z.number().int().min(0).optional(),
+  initiative: z.number().int().optional(),
+  tokenX: z.number().min(0).max(100).optional().nullable(),
+  tokenY: z.number().min(0).max(100).optional().nullable(),
+  tokenColor: z.string().optional().nullable(),
+  isHidden: z.boolean().optional(),
+  conditions: z.array(z.string()).optional(),
+});
+
+export type CreateEncounterSchema = z.input<typeof createEncounterSchema>;
+export type UpdateEncounterSchema = z.input<typeof updateEncounterSchema>;
+export type CreateCombatantSchema = z.input<typeof createCombatantSchema>;
+export type UpdateCombatantSchema = z.input<typeof updateCombatantSchema>;

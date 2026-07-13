@@ -5,7 +5,10 @@
     <div v-else class="content">
       <div class="header">
         <button @click="goBack" class="btn btn-secondary">← 返回世界</button>
-        <button @click="showCreateModal = true" class="btn btn-primary">+ 新建物品</button>
+        <div class="header-actions">
+          <button type="button" class="btn btn-secondary" @click="openItemMdImport">Markdown 匯入</button>
+          <button @click="showCreateModal = true" class="btn btn-primary">+ 新建物品</button>
+        </div>
       </div>
 
       <h1>物品列表</h1>
@@ -16,7 +19,18 @@
         <p>還沒有物品。創建你的第一個物品吧！</p>
       </div>
       <div v-else class="items-grid">
-        <div v-for="item in items" :key="item.id" class="item-card" @click="goToItem(item.id)">
+        <div v-for="item in items" :key="item.id" class="item-card" :class="{ 'item-hidden': !item.isRevealed }" @click="goToItem(item.id)">
+          <div class="item-card-header">
+            <button
+              v-if="isDM"
+              class="btn-reveal-item"
+              :class="{ 'is-revealed': item.isRevealed }"
+              :title="item.isRevealed ? '對玩家隱藏' : '向玩家揭露'"
+              @click.stop="toggleReveal(item)"
+            >
+              {{ item.isRevealed ? '👁' : '🔒' }}
+            </button>
+          </div>
           <div v-if="item.imageUrl" class="item-image">
             <img :src="item.imageUrl" :alt="item.name" />
           </div>
@@ -35,9 +49,22 @@
               <span v-if="item.attunement" class="attunement-badge">需要同調</span>
               <span v-if="item.cursed" class="cursed-badge">詛咒</span>
             </div>
+            <span v-if="isDM && !item.isRevealed" class="fog-badge">🔒 玩家不可見</span>
           </div>
         </div>
       </div>
+
+      <MarkdownImportModal
+        v-model:show="showImportMdModal"
+        v-model:text="importMdText"
+        title="從 Markdown 匯入（新建物品）"
+        hint="貼上後按「套用並開啟新建表單」。「屬性」區塊可用 鍵: 值 或列表行；稀有度請與表單選項一致（例如 Uncommon）。"
+        :example-text="ITEM_MARKDOWN_EXAMPLE"
+        example-filename="item-example.md"
+        :error="importMdError"
+        placeholder="# 物品名稱&#10;&#10;類型: …&#10;…"
+        @apply="applyItemMdImport"
+      />
 
       <!-- Create Item Modal -->
       <div v-if="showCreateModal" class="modal-overlay" @click="showCreateModal = false">
@@ -161,7 +188,13 @@
 import { ref, onMounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { api } from '../services/api';
+import { useAuth } from '../composables/useAuth';
 import type { Item, CreateItemSchema } from '@dnd/shared';
+import MarkdownImportModal from '../components/MarkdownImportModal.vue';
+import { parseItemMarkdown } from '../lib/parseEntityMarkdown';
+import { ITEM_MARKDOWN_EXAMPLE } from '../lib/entityMarkdownExamples';
+
+const { isDM } = useAuth();
 
 const router = useRouter();
 const route = useRoute();
@@ -173,20 +206,61 @@ const itemsLoading = ref(false);
 const itemsError = ref<string | null>(null);
 const showCreateModal = ref(false);
 const creating = ref(false);
+const showImportMdModal = ref(false);
+const importMdText = ref('');
+const importMdError = ref<string | null>(null);
 
-const createForm = ref<CreateItemSchema>({
-  name: '',
-  description: '',
-  type: '',
-  rarity: '',
-  value: undefined,
-  weight: undefined,
-  attunement: false,
-  cursed: false,
-  imageUrl: '',
-});
+function emptyItemForm(): CreateItemSchema {
+  return {
+    name: '',
+    description: '',
+    type: '',
+    rarity: '',
+    value: undefined,
+    weight: undefined,
+    properties: undefined,
+    attunement: false,
+    cursed: false,
+    imageUrl: '',
+    notes: '',
+    isRevealed: false,
+  };
+}
+
+const createForm = ref<CreateItemSchema>(emptyItemForm());
 
 const uploadingImage = ref(false);
+
+function openItemMdImport() {
+  importMdError.value = null;
+  importMdText.value = '';
+  showImportMdModal.value = true;
+}
+
+function applyItemMdImport() {
+  importMdError.value = null;
+  const raw = importMdText.value.trim();
+  if (!raw) {
+    importMdError.value = '請貼上 Markdown 內容';
+    return;
+  }
+  const parsed = parseItemMarkdown(raw);
+  if (!parsed.name?.trim()) {
+    importMdError.value = '請提供名稱（第一行 # 標題或「名稱:」）';
+    return;
+  }
+  const base = emptyItemForm();
+  const fromMd = Object.fromEntries(
+    Object.entries(parsed).filter(([, v]) => v !== undefined),
+  ) as Partial<CreateItemSchema>;
+  createForm.value = {
+    ...base,
+    ...fromMd,
+    name: parsed.name.trim(),
+  };
+  showImportMdModal.value = false;
+  showCreateModal.value = true;
+}
 
 const handleImageUpload = async (event: Event) => {
   const target = event.target as HTMLInputElement;
@@ -225,17 +299,7 @@ const handleCreate = async () => {
     const item = await api.createItem(worldId, createForm.value);
     items.value.unshift(item);
     showCreateModal.value = false;
-    createForm.value = {
-      name: '',
-      description: '',
-      type: '',
-      rarity: '',
-      value: undefined,
-      weight: undefined,
-      attunement: false,
-      cursed: false,
-      imageUrl: '',
-    };
+    createForm.value = emptyItemForm();
   } catch (err) {
     itemsError.value = err instanceof Error ? err.message : '創建物品失敗';
   } finally {
@@ -255,6 +319,18 @@ const truncate = (text: string, maxLength: number): string => {
   if (!text) return '';
   if (text.length <= maxLength) return text;
   return text.substring(0, maxLength) + '...';
+};
+
+const toggleReveal = async (item: Item) => {
+  try {
+    const updated = await api.updateItem(item.id, { isRevealed: !item.isRevealed });
+    const index = items.value.findIndex(i => i.id === item.id);
+    if (index !== -1) {
+      items.value[index] = updated;
+    }
+  } catch (err) {
+    itemsError.value = err instanceof Error ? err.message : '更新可見性失敗';
+  }
 };
 
 onMounted(() => {
@@ -288,6 +364,13 @@ onMounted(() => {
   margin-bottom: 2rem;
 }
 
+.header-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 h1 {
   color: #2c3e50;
   font-size: 2rem;
@@ -316,6 +399,45 @@ h1 {
   border-color: #42b983;
   box-shadow: 0 2px 8px rgba(66, 185, 131, 0.1);
   transform: translateY(-2px);
+}
+
+.item-card.item-hidden {
+  opacity: 0.65;
+  border-left: 3px solid #aaa;
+}
+
+.item-card-header {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.25rem;
+}
+
+.btn-reveal-item {
+  background: none;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 0.25rem 0.5rem;
+  cursor: pointer;
+  font-size: 0.85rem;
+  transition: all 0.2s;
+}
+
+.btn-reveal-item:hover {
+  border-color: #42b983;
+}
+
+.btn-reveal-item.is-revealed {
+  border-color: #42b983;
+}
+
+.fog-badge {
+  display: inline-block;
+  background: #f0f0f0;
+  color: #888;
+  font-size: 0.75rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  margin-top: 0.5rem;
 }
 
 .item-image {

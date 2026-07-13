@@ -79,7 +79,15 @@
       <div class="locations-section">
         <div class="section-header">
           <h2>地點列表</h2>
-          <button @click="showAddLocationModal = true" class="btn btn-primary">+ 新增地點</button>
+          <div class="section-actions">
+            <button type="button" class="btn btn-secondary" @click="openLocationMdImport">
+              Markdown 匯入
+            </button>
+            <button type="button" class="btn btn-secondary" @click="openLocationBulkMdImport">
+              批量匯入
+            </button>
+            <button @click="showAddLocationModal = true" class="btn btn-primary">+ 新增地點</button>
+          </div>
         </div>
         <div v-if="locationsLoading" class="loading">載入地點中...</div>
         <div v-else-if="locationsError" class="error">{{ locationsError }}</div>
@@ -277,6 +285,12 @@
               />
             </div>
           </div>
+          <div class="form-group">
+            <label class="check">
+              <input v-model="locationForm.isRevealed" type="checkbox" />
+              對玩家揭露
+            </label>
+          </div>
           <div class="form-actions">
             <button type="button" @click="showAddLocationModal = false" class="btn btn-secondary">
               取消
@@ -288,6 +302,31 @@
         </form>
       </div>
     </div>
+
+    <MarkdownImportModal
+      v-model:show="showLocationMdModal"
+      v-model:text="locationMdText"
+      title="Markdown 匯入（新建地點）"
+      hint="套用後會開啟「新增地點」表單供確認。可用 NPC 名對應現有 NPC。"
+      :example-text="LOCATION_MARKDOWN_EXAMPLE"
+      example-filename="location-example.md"
+      :error="locationMdError"
+      placeholder="# 地點名稱&#10;&#10;類型: 旅店&#10;X: 50&#10;Y: 50"
+      @apply="applyLocationMdImport"
+    />
+
+    <MarkdownImportModal
+      v-model:show="showLocationBulkMdModal"
+      v-model:text="locationBulkMdText"
+      title="批量 Markdown 匯入（地點）"
+      hint="以 ## 地點名 分段；段內請用「描述:」一行。將直接建立多筆地點。"
+      :example-text="LOCATION_BULK_MARKDOWN_EXAMPLE"
+      example-filename="location-bulk-example.md"
+      :error="locationBulkMdError"
+      apply-label="直接匯入"
+      placeholder="## 地點名稱&#10;&#10;類型: 商店&#10;描述: …"
+      @apply="applyLocationBulkMd"
+    />
 
     <!-- Edit Map Modal -->
     <div v-if="showEditModal && map" class="modal-overlay" @click="showEditModal = false">
@@ -535,7 +574,16 @@
 import { ref, onMounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { api } from '../services/api';
-import type { Map, UpdateMapSchema, CreateMapMarkerSchema, NPC, Location, CreateLocationSchema, LocationItem, CreateMapSchema, CreateMapLayerSchema, UpdateMapLayerSchema, MapLayer } from '@dnd/shared';
+import type { Map, UpdateMapSchema, CreateMapMarkerSchema, NPC, Location, CreateLocationSchema, CreateMapLayerSchema, UpdateMapLayerSchema, MapLayer } from '@dnd/shared';
+import MarkdownImportModal from '../components/MarkdownImportModal.vue';
+import {
+  parseLocationMarkdown,
+  parseLocationEntriesMarkdown,
+} from '../lib/parseEntityMarkdown';
+import {
+  LOCATION_MARKDOWN_EXAMPLE,
+  LOCATION_BULK_MARKDOWN_EXAMPLE,
+} from '../lib/entityMarkdownExamples';
 
 const router = useRouter();
 const route = useRoute();
@@ -550,6 +598,12 @@ const locationsError = ref<string | null>(null);
 const showEditModal = ref(false);
 const showAddMarkerModal = ref(false);
 const showAddLocationModal = ref(false);
+const showLocationMdModal = ref(false);
+const locationMdText = ref('');
+const locationMdError = ref<string | null>(null);
+const showLocationBulkMdModal = ref(false);
+const locationBulkMdText = ref('');
+const locationBulkMdError = ref<string | null>(null);
 const showAddLayerModal = ref(false);
 const showEditLayerModal = ref(false);
 const updating = ref(false);
@@ -584,6 +638,7 @@ const locationForm = ref<CreateLocationSchema>({
   npcId: null,
   x: 50,
   y: 50,
+  isRevealed: false,
 });
 
 
@@ -744,6 +799,7 @@ const handleAddLocation = async () => {
       npcId: null,
       x: 50,
       y: 50,
+      isRevealed: false,
     };
   } catch (err) {
     locationsError.value = err instanceof Error ? err.message : '新增地點失敗';
@@ -751,6 +807,84 @@ const handleAddLocation = async () => {
     addingLocation.value = false;
   }
 };
+
+function locationParseCtx() {
+  return {
+    npcs: npcs.value.map((n) => ({ id: n.id, name: n.name, alias: n.alias })),
+  };
+}
+
+function openLocationMdImport() {
+  locationMdError.value = null;
+  locationMdText.value = '';
+  showLocationMdModal.value = true;
+}
+
+function applyLocationMdImport() {
+  locationMdError.value = null;
+  const raw = locationMdText.value.trim();
+  if (!raw) {
+    locationMdError.value = '請貼上 Markdown 內容';
+    return;
+  }
+  const parsed = parseLocationMarkdown(raw, locationParseCtx());
+  if (!parsed.name?.trim()) {
+    locationMdError.value = '請提供名稱（第一行 # 標題或「名稱:」）';
+    return;
+  }
+  locationForm.value = {
+    name: parsed.name.trim(),
+    description: (parsed.description ?? '').trim(),
+    type: parsed.type ?? 'other',
+    npcId: parsed.npcId ?? null,
+    x: parsed.x ?? 50,
+    y: parsed.y ?? 50,
+    isRevealed: parsed.isRevealed ?? false,
+  };
+  showLocationMdModal.value = false;
+  showAddLocationModal.value = true;
+}
+
+function openLocationBulkMdImport() {
+  locationBulkMdError.value = null;
+  locationBulkMdText.value = '';
+  showLocationBulkMdModal.value = true;
+}
+
+async function applyLocationBulkMd() {
+  if (!map.value) return;
+  locationBulkMdError.value = null;
+  const raw = locationBulkMdText.value.trim();
+  if (!raw) {
+    locationBulkMdError.value = '請貼上 Markdown 內容';
+    return;
+  }
+  const parsed = parseLocationEntriesMarkdown(raw, locationParseCtx());
+  if (parsed.length === 0) {
+    locationBulkMdError.value = '無法解析地點，請使用 ## 名稱 分段';
+    return;
+  }
+  addingLocation.value = true;
+  try {
+    for (const p of parsed) {
+      const created = await api.createLocation(map.value.id, {
+        name: p.name,
+        description: p.description,
+        type: p.type ?? 'other',
+        npcId: p.npcId ?? null,
+        x: p.x ?? 50,
+        y: p.y ?? 50,
+        isRevealed: p.isRevealed ?? false,
+      });
+      locations.value.push(created);
+    }
+    showLocationBulkMdModal.value = false;
+  } catch (err) {
+    locationBulkMdError.value = err instanceof Error ? err.message : '批量匯入失敗';
+  } finally {
+    addingLocation.value = false;
+  }
+}
 
 const goToLocation = (locationId: string) => {
   router.push(`/locations/${locationId}`);
@@ -1257,6 +1391,28 @@ onMounted(() => {
   padding: 2rem;
   margin-bottom: 2rem;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.locations-section .section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+
+.locations-section .section-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.locations-section .check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: normal;
 }
 
 .locations-section h2 {

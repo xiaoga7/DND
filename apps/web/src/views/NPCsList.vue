@@ -5,7 +5,11 @@
     <div v-else class="content">
       <div class="header">
         <button @click="goBack" class="btn btn-secondary">← 返回世界</button>
-        <button @click="showCreateModal = true" class="btn btn-primary">+ 新建 NPC</button>
+        <div class="header-actions">
+          <button type="button" class="btn btn-secondary" @click="openNpcMdImport">Markdown 匯入</button>
+          <button type="button" class="btn btn-secondary" @click="openNpcBulkMdImport">批量匯入</button>
+          <button @click="showCreateModal = true" class="btn btn-primary">+ 新建 NPC</button>
+        </div>
       </div>
 
       <h1>NPC 列表</h1>
@@ -16,12 +20,24 @@
         <p>還沒有 NPC。創建你的第一個 NPC 吧！</p>
       </div>
       <div v-else class="npcs-grid">
-        <div v-for="npc in npcs" :key="npc.id" class="npc-card" @click="goToNPC(npc.id)">
-          <div v-if="npc.avatarUrl" class="npc-avatar">
-            <img :src="npc.avatarUrl" :alt="npc.name" />
-          </div>
-          <div v-else class="npc-avatar-placeholder">
-            <User :size="32" />
+        <div v-for="npc in npcs" :key="npc.id" class="npc-card" :class="{ 'npc-hidden': !npc.isRevealed }" @click="goToNPC(npc.id)">
+          <div class="npc-card-top">
+            <div v-if="npc.avatarUrl" class="npc-avatar">
+              <img :src="npc.avatarUrl" :alt="npc.name" />
+            </div>
+            <div v-else class="npc-avatar-placeholder">
+              <User :size="32" />
+            </div>
+            <button
+              v-if="isDM"
+              class="btn-reveal"
+              :class="{ 'is-revealed': npc.isRevealed }"
+              :title="npc.isRevealed ? '對玩家隱藏' : '向玩家揭露'"
+              @click.stop="toggleReveal(npc)"
+            >
+              <Eye v-if="npc.isRevealed" :size="18" />
+              <EyeOff v-else :size="18" />
+            </button>
           </div>
           <div class="npc-info">
             <h3>{{ npc.name }}</h3>
@@ -36,9 +52,35 @@
                 {{ membership.faction?.name }}
               </span>
             </div>
+            <span v-if="isDM && !npc.isRevealed" class="fog-badge">🔒 玩家不可見</span>
           </div>
         </div>
       </div>
+
+      <MarkdownImportModal
+        v-model:show="showImportMdModal"
+        v-model:text="importMdText"
+        title="從 Markdown 匯入（新建 NPC）"
+        hint="貼上後按「套用並開啟新建表單」。頭像 URL 須為有效網址，或可於表單內再上傳圖片。"
+        :example-text="NPC_MARKDOWN_EXAMPLE"
+        example-filename="npc-example.md"
+        :error="importMdError"
+        placeholder="# NPC 名稱&#10;&#10;別名: …&#10;…"
+        @apply="applyNpcMdImport"
+      />
+
+      <MarkdownImportModal
+        v-model:show="showBulkMdModal"
+        v-model:text="bulkMdText"
+        title="批量 Markdown 匯入（NPC）"
+        hint="以 ## NPC名稱 分段；段內請用「描述:」一行。將直接建立多筆 NPC。"
+        :example-text="NPC_BULK_MARKDOWN_EXAMPLE"
+        example-filename="npc-bulk-example.md"
+        :error="bulkMdError"
+        apply-label="直接匯入"
+        placeholder="## NPC 名稱&#10;&#10;別名: …&#10;描述: …"
+        @apply="applyNpcBulkMd"
+      />
 
       <!-- Create NPC Modal -->
       <div v-if="showCreateModal" class="modal-overlay" @click="showCreateModal = false">
@@ -74,6 +116,25 @@
               ></textarea>
             </div>
             <div class="form-group">
+              <label for="npc-faction">所屬派系</label>
+              <select id="npc-faction" v-model="createFactionId" class="npc-faction-select">
+                <option value="">（不加入派系）</option>
+                <option v-for="f in worldFactions" :key="f.id" :value="f.id">
+                  {{ f.name }}
+                </option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="npc-faction-role">派系內職稱</label>
+              <input
+                id="npc-faction-role"
+                v-model="createFactionRoleTitle"
+                type="text"
+                placeholder="例如：幹事、線人（可選）"
+                :disabled="!createFactionId"
+              />
+            </div>
+            <div class="form-group">
               <label for="npc-avatar">頭像</label>
               <input
                 id="npc-avatar"
@@ -106,9 +167,15 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { User } from 'lucide-vue-next';
+import { User, Eye, EyeOff } from 'lucide-vue-next';
 import { api } from '../services/api';
-import type { NPC, CreateNPCSchema } from '@dnd/shared';
+import { useAuth } from '../composables/useAuth';
+import type { NPC, CreateNPCSchema, Faction } from '@dnd/shared';
+import MarkdownImportModal from '../components/MarkdownImportModal.vue';
+import { parseNpcMarkdown, parseNpcEntriesMarkdown } from '../lib/parseEntityMarkdown';
+import { NPC_MARKDOWN_EXAMPLE, NPC_BULK_MARKDOWN_EXAMPLE } from '../lib/entityMarkdownExamples';
+
+const { isDM } = useAuth();
 
 const router = useRouter();
 const route = useRoute();
@@ -120,13 +187,30 @@ const npcsLoading = ref(false);
 const npcsError = ref<string | null>(null);
 const showCreateModal = ref(false);
 const creating = ref(false);
+const showImportMdModal = ref(false);
+const importMdText = ref('');
+const importMdError = ref<string | null>(null);
+const showBulkMdModal = ref(false);
+const bulkMdText = ref('');
+const bulkMdError = ref<string | null>(null);
+const bulkImporting = ref(false);
 
 const createForm = ref<CreateNPCSchema>({
   name: '',
   alias: '',
   description: '',
+  appearance: '',
+  personality: '',
+  motive: '',
+  secret: '',
   avatarUrl: '',
+  isRevealed: false,
 });
+
+/** 新建表單：派系（另存 ref 避免空字串與 UUID 型別衝突） */
+const createFactionId = ref('');
+const createFactionRoleTitle = ref('');
+const worldFactions = ref<Faction[]>([]);
 
 const uploadingImage = ref(false);
 
@@ -142,6 +226,102 @@ const fetchNPCs = async () => {
     loading.value = false;
   }
 };
+
+const loadWorldFactions = async () => {
+  try {
+    worldFactions.value = await api.getWorldFactions(worldId);
+    worldFactions.value = [...worldFactions.value].sort((a, b) =>
+      a.name.localeCompare(b.name, 'zh-Hant'),
+    );
+  } catch (err) {
+    npcsError.value = err instanceof Error ? err.message : '載入派系失敗';
+  }
+};
+
+function openNpcMdImport() {
+  importMdError.value = null;
+  importMdText.value = '';
+  showImportMdModal.value = true;
+}
+
+function npcParseCtx() {
+  return {
+    factions: worldFactions.value.map((f) => ({ id: f.id, name: f.name })),
+  };
+}
+
+function applyNpcMdImport() {
+  importMdError.value = null;
+  const raw = importMdText.value.trim();
+  if (!raw) {
+    importMdError.value = '請貼上 Markdown 內容';
+    return;
+  }
+  const parsed = parseNpcMarkdown(raw, npcParseCtx());
+  if (!parsed.name?.trim()) {
+    importMdError.value = '請提供名稱（第一行 # 標題或「名稱:」）';
+    return;
+  }
+  createForm.value = {
+    name: parsed.name.trim(),
+    alias: parsed.alias ?? '',
+    description: (parsed.description ?? '').trim(),
+    appearance: parsed.appearance ?? '',
+    personality: parsed.personality ?? '',
+    motive: parsed.motive ?? '',
+    secret: parsed.secret ?? '',
+    avatarUrl: parsed.avatarUrl ?? '',
+    isRevealed: parsed.isRevealed ?? false,
+  };
+  createFactionId.value = parsed.factionId ?? '';
+  createFactionRoleTitle.value = parsed.factionRoleTitle?.trim() ?? '';
+  showImportMdModal.value = false;
+  showCreateModal.value = true;
+}
+
+function openNpcBulkMdImport() {
+  bulkMdError.value = null;
+  bulkMdText.value = '';
+  showBulkMdModal.value = true;
+}
+
+async function applyNpcBulkMd() {
+  bulkMdError.value = null;
+  const raw = bulkMdText.value.trim();
+  if (!raw) {
+    bulkMdError.value = '請貼上 Markdown 內容';
+    return;
+  }
+  const parsed = parseNpcEntriesMarkdown(raw, npcParseCtx());
+  if (parsed.length === 0) {
+    bulkMdError.value = '無法解析 NPC，請使用 ## 名稱 分段';
+    return;
+  }
+  bulkImporting.value = true;
+  try {
+    for (const p of parsed) {
+      const npc = await api.createNPC(worldId, {
+        name: p.name,
+        alias: p.alias,
+        description: p.description,
+        appearance: p.appearance,
+        personality: p.personality,
+        motive: p.motive,
+        secret: p.secret,
+        avatarUrl: p.avatarUrl?.trim() || undefined,
+        factionId: p.factionId || undefined,
+        factionRoleTitle: p.factionRoleTitle?.trim() || undefined,
+        isRevealed: p.isRevealed ?? false,
+      });
+      npcs.value.unshift(npc);
+    }
+    showBulkMdModal.value = false;
+  } catch (err) {
+    bulkMdError.value = err instanceof Error ? err.message : '批量匯入失敗';
+  } finally {
+    bulkImporting.value = false;
+  }
+}
 
 const handleImageUpload = async (event: Event) => {
   const target = event.target as HTMLInputElement;
@@ -164,15 +344,28 @@ const handleCreate = async () => {
 
   creating.value = true;
   try {
-    const npc = await api.createNPC(worldId, createForm.value);
+    const payload: CreateNPCSchema = {
+      ...createForm.value,
+      avatarUrl: createForm.value.avatarUrl?.trim() || undefined,
+      factionId: createFactionId.value || undefined,
+      factionRoleTitle: createFactionRoleTitle.value.trim() || undefined,
+    };
+    const npc = await api.createNPC(worldId, payload);
     npcs.value.unshift(npc);
     showCreateModal.value = false;
     createForm.value = {
       name: '',
       alias: '',
       description: '',
+      appearance: '',
+      personality: '',
+      motive: '',
+      secret: '',
       avatarUrl: '',
+      isRevealed: false,
     };
+    createFactionId.value = '';
+    createFactionRoleTitle.value = '';
   } catch (err) {
     npcsError.value = err instanceof Error ? err.message : '創建 NPC 失敗';
   } finally {
@@ -193,8 +386,21 @@ const truncate = (text: string, maxLength: number): string => {
   return text.substring(0, maxLength) + '...';
 };
 
+const toggleReveal = async (npc: NPC) => {
+  try {
+    const updated = await api.updateNPC(npc.id, { isRevealed: !npc.isRevealed });
+    const index = npcs.value.findIndex(n => n.id === npc.id);
+    if (index !== -1) {
+      npcs.value[index] = updated;
+    }
+  } catch (err) {
+    npcsError.value = err instanceof Error ? err.message : '更新可見性失敗';
+  }
+};
+
 onMounted(() => {
   fetchNPCs();
+  loadWorldFactions();
 });
 </script>
 
@@ -222,6 +428,13 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 2rem;
+}
+
+.header-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 h1 {
@@ -252,6 +465,48 @@ h1 {
   border-color: #42b983;
   box-shadow: 0 2px 8px rgba(66, 185, 131, 0.1);
   transform: translateY(-2px);
+}
+
+.npc-card.npc-hidden {
+  opacity: 0.65;
+  border-left: 3px solid #aaa;
+}
+
+.npc-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.btn-reveal {
+  background: none;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 0.35rem;
+  cursor: pointer;
+  color: #aaa;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.btn-reveal:hover {
+  border-color: #42b983;
+  color: #42b983;
+}
+
+.btn-reveal.is-revealed {
+  color: #42b983;
+  border-color: #42b983;
+}
+
+.fog-badge {
+  display: inline-block;
+  background: #f0f0f0;
+  color: #888;
+  font-size: 0.75rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  margin-top: 0.5rem;
 }
 
 .npc-avatar,
@@ -385,7 +640,8 @@ h1 {
 }
 
 .form-group input,
-.form-group textarea {
+.form-group textarea,
+.form-group select {
   width: 100%;
   padding: 0.75rem;
   border: 1px solid #ddd;
@@ -396,7 +652,8 @@ h1 {
 }
 
 .form-group input:focus,
-.form-group textarea:focus {
+.form-group textarea:focus,
+.form-group select:focus {
   outline: none;
   border-color: #42b983;
 }

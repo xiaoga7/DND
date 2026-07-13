@@ -315,7 +315,6 @@ const router = useRouter();
 const route = useRoute();
 
 const npc = ref<NPC | null>(null);
-const factions = ref<Faction[]>([]);
 const loading = ref(true);
 const error = ref<string | null>(null);
 const showEditModal = ref(false);

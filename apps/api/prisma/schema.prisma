@@ -10,6 +10,24 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum Role {
+  PLAYER
+  DM
+}
+
+model User {
+  id           String   @id @default(uuid())
+  username     String   @unique
+  passwordHash String
+  role         Role     @default(PLAYER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  pcs PC[]
+
+  @@map("users")
+}
+
 model World {
   id          String    @id @default(uuid())
   name        String
@@ -25,8 +43,40 @@ model World {
   factions    Faction[]
   monsters    Monster[]
   items       Item[]
+  stagingEntities StagingEntity[]
+  loreCategories LoreCategory[]
 
   @@map("worlds")
+}
+
+model LoreCategory {
+  id          String   @id @default(uuid())
+  worldId     String
+  name        String
+  description String?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  world   World      @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  entries LoreEntry[]
+
+  @@map("lore_categories")
+}
+
+model LoreEntry {
+  id         String   @id @default(uuid())
+  categoryId String
+  title      String
+  body       String   @default("")
+  isRevealed Boolean  @default(false)
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  category LoreCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@map("lore_entries")
 }
 
 model Session {
@@ -45,6 +95,7 @@ model Session {
   characterChangeLogs CharacterChangeLog[]
   diceRolls   DiceRoll[]
   sceneShots  SceneShot[]
+  encounters  Encounter[]
 
   @@map("sessions")
 }
@@ -60,12 +111,13 @@ enum LogType {
 }
 
 model SessionLog {
-  id        String   @id @default(uuid())
-  sessionId String
-  content   String
-  type      LogType  @default(narrative)
-  pinned    Boolean  @default(false)
-  createdAt DateTime @default(now())
+  id         String   @id @default(uuid())
+  sessionId  String
+  content    String
+  type       LogType  @default(narrative)
+  pinned     Boolean  @default(false)
+  isRevealed Boolean  @default(true)
+  createdAt  DateTime @default(now())
 
   session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
@@ -75,9 +127,12 @@ model SessionLog {
 model PC {
   id          String   @id @default(uuid())
   worldId     String
+  userId      String?
   name        String
   race        String?
   class       String?
+  background  String?
+  backgroundFeature String?
   level       Int       @default(1)
   profBonus   Int?
   
@@ -98,6 +153,14 @@ model PC {
   // Proficiencies (stored as JSON arrays)
   skillsProficient  String[] @default([])
   savesProficient   String[] @default([])
+  raceTraits        String[] @default([])
+  classTraits       String[] @default([])
+  backgroundTraits  String[] @default([])
+  personalityTraits String[] @default([])
+  ideals            String?
+  bonds             String?
+  flaws             String?
+  appearanceTraits  String[] @default([])
   inventory         String[] @default([])
   
   notes      String?
@@ -105,7 +168,9 @@ model PC {
   updatedAt  DateTime  @updatedAt
 
   world World @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  user  User? @relation(fields: [userId], references: [id], onDelete: SetNull)
   sessionParticipants SessionParticipant[]
+  encounterCombatants EncounterCombatant[]
 
   @@map("pcs")
 }
@@ -121,6 +186,7 @@ model NPC {
   motive      String?
   secret      String?
   avatarUrl   String?
+  isRevealed  Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -243,6 +309,7 @@ model Map {
   name        String
   description String?
   imageUrl    String?
+  isRevealed  Boolean     @default(false)
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 
@@ -252,6 +319,7 @@ model Map {
   layers      MapLayer[]
   markers     MapMarker[]
   locations   Location[]
+  encounters  Encounter[]
 
   @@map("maps")
 }
@@ -283,6 +351,7 @@ model MapMarker {
   dataJson        Json            // { x: number, y: number, color?, icon?, note? }
   linkedEntityType LinkedEntityType?
   linkedEntityId  String?
+  isRevealed      Boolean         @default(false)
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
@@ -314,6 +383,7 @@ model Location {
   npcId       String?        // Linked NPC
   x           Float          @default(0) // Position on map (0-100)
   y           Float          @default(0)
+  isRevealed  Boolean        @default(false)
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
 
@@ -416,8 +486,64 @@ model Monster {
   updatedAt   DateTime @updatedAt
 
   world World @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  encounterCombatants EncounterCombatant[]
 
   @@map("monsters")
+}
+
+enum EncounterStatus {
+  preparing
+  active
+  ended
+}
+
+enum CombatantKind {
+  pc
+  monster
+}
+
+model Encounter {
+  id        String          @id @default(uuid())
+  sessionId String
+  mapId     String?
+  name      String          @default("戰鬥")
+  status    EncounterStatus @default(preparing)
+  round     Int             @default(1)
+  turnIndex Int             @default(0)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  session    Session               @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  map        Map?                  @relation(fields: [mapId], references: [id], onDelete: SetNull)
+  combatants EncounterCombatant[]
+
+  @@map("encounters")
+}
+
+model EncounterCombatant {
+  id          String        @id @default(uuid())
+  encounterId String
+  kind        CombatantKind
+  pcId        String?
+  monsterId   String?
+  name        String
+  hpCurrent   Int
+  hpMax       Int
+  ac          Int           @default(10)
+  initiative  Int           @default(0)
+  tokenX      Float?
+  tokenY      Float?
+  tokenColor  String?
+  isHidden    Boolean       @default(false)
+  conditions  String[]      @default([])
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  encounter Encounter @relation(fields: [encounterId], references: [id], onDelete: Cascade)
+  pc        PC?       @relation(fields: [pcId], references: [id], onDelete: SetNull)
+  monster   Monster?  @relation(fields: [monsterId], references: [id], onDelete: SetNull)
+
+  @@map("encounter_combatants")
 }
 
 model Item {
@@ -434,6 +560,7 @@ model Item {
   cursed      Boolean  @default(false)
   imageUrl    String?
   notes       String?
+  isRevealed  Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -442,5 +569,16 @@ model Item {
 
   @@map("items")
 }
+model StagingEntity {
+  id        String   @id @default(uuid())
+  worldId   String
+  kind      String   // npc, item, location, map, monster, faction
+  data      Json     // The generated data for the entity
+  status    String   @default("pending") // pending, approved, rejected
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
+  world     World    @relation(fields: [worldId], references: [id], onDelete: Cascade)
 
+  @@map("staging_entities")
+}

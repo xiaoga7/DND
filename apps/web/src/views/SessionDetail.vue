@@ -6,10 +6,13 @@
       <div class="header">
         <button @click="goBack" class="btn btn-secondary">← Back</button>
         <div class="actions">
-          <button @click="showEditModal = true" class="btn btn-primary">Edit</button>
-          <button @click="handleDelete" class="btn btn-danger" :disabled="deleting">
-            {{ deleting ? 'Deleting...' : 'Delete' }}
-          </button>
+          <button @click="goToLive" class="btn btn-live">🎲 進入 Live</button>
+          <template v-if="isDM">
+            <button @click="showEditModal = true" class="btn btn-primary">Edit</button>
+            <button @click="handleDelete" class="btn btn-danger" :disabled="deleting">
+              {{ deleting ? 'Deleting...' : 'Delete' }}
+            </button>
+          </template>
         </div>
       </div>
 
@@ -33,7 +36,7 @@
       <div class="participants-section">
         <div class="section-header">
           <h2>參與角色</h2>
-          <button @click="showAddParticipantModal = true" class="btn btn-primary">+ 添加角色</button>
+          <button v-if="isDM" @click="openAddParticipant" class="btn btn-primary">+ 添加角色</button>
         </div>
 
         <div v-if="participantsLoading" class="loading">載入中...</div>
@@ -52,13 +55,31 @@
                 {{ participant.pc?.name || 'Unknown' }}
               </h4>
               <div class="participant-details" v-if="participant.pc">
-                <span v-if="participant.pc.race">{{ participant.pc.race }}</span>
-                <span v-if="participant.pc.class">{{ participant.pc.class }}</span>
+                <span v-if="participant.pc.race">{{ getRaceName(participant.pc.race) }}</span>
+                <span v-if="participant.pc.class">{{ getClassName(participant.pc.class) }}</span>
                 <span>等級 {{ participant.pc.level }}</span>
                 <span class="hp-info">HP: {{ participant.pc.hpCurrent }}/{{ participant.pc.hpMax }}</span>
               </div>
+              <div v-if="isDM" class="player-bind" @click.stop>
+                <label>綁定玩家</label>
+                <select
+                  :value="participant.pc?.userId || ''"
+                  @change="handleBindPlayer(participant.pcId, ($event.target as HTMLSelectElement).value)"
+                  :disabled="bindingPCId === participant.pcId"
+                >
+                  <option value="">未綁定</option>
+                  <option v-for="u in playerUsers" :key="u.id" :value="u.id">
+                    {{ u.username }}
+                  </option>
+                </select>
+                <span v-if="participant.pc?.user" class="bound-user">@{{ participant.pc.user.username }}</span>
+              </div>
+              <div v-else-if="participant.pc?.user" class="bound-user-ro">
+                玩家：@{{ participant.pc.user.username }}
+              </div>
             </div>
             <button
+              v-if="isDM"
               @click="handleRemoveParticipant(participant.pcId)"
               class="btn-remove"
               :disabled="removingParticipant === participant.pcId"
@@ -138,7 +159,7 @@
       <div class="logs-section">
         <div class="logs-header">
           <h2>Session Logs</h2>
-          <button @click="showCreateLogModal = true" class="btn btn-primary">+ Add Log</button>
+          <button v-if="isDM" @click="showCreateLogModal = true" class="btn btn-primary">+ Add Log</button>
         </div>
 
         <div v-if="logsLoading" class="loading">Loading logs...</div>
@@ -151,12 +172,22 @@
             v-for="log in sortedLogs"
             :key="log.id"
             class="log-item"
-            :class="{ pinned: log.pinned }"
+            :class="{ pinned: log.pinned, hidden: !log.isRevealed }"
           >
             <div class="log-header">
               <span class="log-type" :class="`type-${log.type}`">{{ log.type }}</span>
               <span class="log-date">{{ formatDate(log.createdAt) }}</span>
               <span v-if="log.pinned" class="pinned-badge">📌 Pinned</span>
+              <span v-if="!log.isRevealed" class="hidden-badge">隱藏中</span>
+              <button
+                v-if="isDM"
+                @click="toggleLogReveal(log)"
+                class="btn-reveal"
+                :disabled="togglingLogId === log.id"
+                :title="log.isRevealed ? '對玩家隱藏' : '向玩家揭露'"
+              >
+                {{ togglingLogId === log.id ? '...' : (log.isRevealed ? '👁 已揭露' : '🔒 隱藏') }}
+              </button>
             </div>
             <div class="log-content">{{ log.content }}</div>
           </div>
@@ -278,6 +309,12 @@
                 Pin this log
               </label>
             </div>
+            <div class="form-group">
+              <label>
+                <input type="checkbox" v-model="createLogForm.isRevealed" />
+                向玩家揭露
+              </label>
+            </div>
             <div class="form-actions">
               <button type="button" @click="showCreateLogModal = false" class="btn btn-secondary">
                 Cancel
@@ -297,6 +334,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { api } from '../services/api';
+import { useAuth } from '../composables/useAuth';
 import type {
   Session,
   UpdateSessionSchema,
@@ -304,14 +342,18 @@ import type {
   CreateSessionLogSchema,
   SessionParticipant,
   PC,
+  DiceRoll,
 } from '@dnd/shared';
+import { races, classes } from '@dnd/shared';
 
 const router = useRouter();
 const route = useRoute();
+const { isDM } = useAuth();
 const session = ref<Session | null>(null);
 const logs = ref<SessionLog[]>([]);
 const diceRolls = ref<DiceRoll[]>([]);
 const availablePCs = ref<PC[]>([]);
+const playerUsers = ref<Array<{ id: string; username: string; role: string }>>([]);
 const loading = ref(true);
 const error = ref<string | null>(null);
 const logsLoading = ref(false);
@@ -328,10 +370,22 @@ const deleting = ref(false);
 const creatingLog = ref(false);
 const addingParticipant = ref(false);
 const removingParticipant = ref<string | null>(null);
+const bindingPCId = ref<string | null>(null);
+const togglingLogId = ref<string | null>(null);
 const selectedPCId = ref('');
 const diceNotation = ref('');
 const diceLabel = ref('');
 const rollingDice = ref(false);
+
+const getRaceName = (key: string | null) => {
+  if (!key) return '';
+  return races.find((r) => r.key === key)?.name || key;
+};
+
+const getClassName = (key: string | null) => {
+  if (!key) return '';
+  return classes.find((c) => c.key === key)?.name || key;
+};
 
 const editForm = ref<UpdateSessionSchema>({
   title: '',
@@ -343,6 +397,7 @@ const createLogForm = ref<CreateSessionLogSchema>({
   content: '',
   type: 'narrative',
   pinned: false,
+  isRevealed: true,
 });
 
 const sortedLogs = computed(() => {
@@ -369,12 +424,26 @@ const fetchSession = async () => {
         ? new Date(session.value.sessionDate).toISOString().slice(0, 16)
         : '',
     };
-    await Promise.all([fetchLogs(), fetchAvailablePCs(), fetchDiceRolls()]);
+    await Promise.all([fetchLogs(), fetchAvailablePCs(), fetchDiceRolls(), fetchUsers()]);
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Failed to fetch session';
   } finally {
     loading.value = false;
   }
+};
+
+const fetchUsers = async () => {
+  if (!isDM.value) return;
+  try {
+    const users = await api.getUsers();
+    playerUsers.value = users.filter((u) => u.role === 'PLAYER');
+  } catch {
+    playerUsers.value = [];
+  }
+};
+
+const openAddParticipant = () => {
+  showAddParticipantModal.value = true;
 };
 
 const fetchAvailablePCs = async () => {
@@ -452,12 +521,51 @@ const handleCreateLog = async () => {
     const log = await api.createSessionLog(session.value.id, createLogForm.value);
     logs.value.push(log);
     showCreateLogModal.value = false;
-    createLogForm.value = { content: '', type: 'narrative', pinned: false };
+    createLogForm.value = { content: '', type: 'narrative', pinned: false, isRevealed: true };
   } catch (err) {
     logsError.value = err instanceof Error ? err.message : 'Failed to create log';
   } finally {
     creatingLog.value = false;
   }
+};
+
+const toggleLogReveal = async (log: SessionLog) => {
+  if (!session.value) return;
+  togglingLogId.value = log.id;
+  try {
+    const updated = await api.updateSessionLog(session.value.id, log.id, {
+      isRevealed: !log.isRevealed,
+    });
+    const idx = logs.value.findIndex((l) => l.id === log.id);
+    if (idx >= 0) logs.value[idx] = updated;
+  } catch (err) {
+    logsError.value = err instanceof Error ? err.message : '更新揭露狀態失敗';
+  } finally {
+    togglingLogId.value = null;
+  }
+};
+
+const handleBindPlayer = async (pcId: string, userId: string) => {
+  bindingPCId.value = pcId;
+  try {
+    const updated = await api.updatePC(pcId, { userId: userId || null });
+    if (session.value?.participants) {
+      const p = session.value.participants.find((x) => x.pcId === pcId);
+      if (p?.pc) {
+        p.pc.userId = updated.userId;
+        p.pc.user = updated.user ?? null;
+      }
+    }
+  } catch (err) {
+    participantsError.value = err instanceof Error ? err.message : '綁定玩家失敗';
+  } finally {
+    bindingPCId.value = null;
+  }
+};
+
+const goToLive = () => {
+  if (!session.value) return;
+  router.push(`/sessions/${session.value.id}/live`);
 };
 
 const handleAddParticipant = async () => {
@@ -569,17 +677,12 @@ const quickRoll = (notation: string) => {
   handleRollDice();
 };
 
-const quickRollMultiple = (notations: string[]) => {
-  diceNotation.value = notations.join('\n');
-  handleRollDice();
-};
-
 const goBack = () => {
-  if (session.value?.worldId) {
-    router.push(`/worlds/${session.value.worldId}`);
-  } else {
-    router.push('/worlds');
+  if (!session.value?.worldId) {
+    router.push(isDM.value ? '/worlds' : '/player/dashboard');
+    return;
   }
+  router.push(isDM.value ? `/worlds/${session.value.worldId}` : `/player/worlds/${session.value.worldId}`);
 };
 
 const formatDate = (dateString: string) => {
@@ -618,6 +721,20 @@ onMounted(() => {
 .actions {
   display: flex;
   gap: 1rem;
+}
+
+.btn-live {
+  background: #8e44ad;
+  color: white;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.btn-live:hover {
+  background: #7d3c98;
 }
 
 .session-info {
@@ -696,6 +813,11 @@ onMounted(() => {
   background: #fffbf0;
 }
 
+.log-item.hidden {
+  border-left-color: #95a5a6;
+  opacity: 0.85;
+}
+
 .log-header {
   display: flex;
   align-items: center;
@@ -758,6 +880,49 @@ onMounted(() => {
   font-size: 0.875rem;
   color: #f39c12;
   font-weight: 600;
+}
+
+.hidden-badge {
+  font-size: 0.75rem;
+  background: #7f8c8d;
+  color: white;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+}
+
+.btn-reveal {
+  margin-left: auto;
+  background: #ecf0f1;
+  border: 1px solid #bdc3c7;
+  border-radius: 4px;
+  padding: 0.25rem 0.6rem;
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+
+.btn-reveal:hover:not(:disabled) {
+  background: #dfe6e9;
+}
+
+.player-bind {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  color: #666;
+}
+
+.player-bind select {
+  padding: 0.25rem 0.4rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.bound-user,
+.bound-user-ro {
+  color: #2980b9;
+  font-size: 0.85rem;
 }
 
 .log-content {

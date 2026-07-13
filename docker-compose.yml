@@ -22,7 +22,8 @@ services:
     image: redis:7-alpine
     container_name: dnd-redis
     ports:
-      - '6379:6379'
+      # 與 apps/api env.example 的 REDIS_PORT=16379 一致（避免與本機其他 Redis 搶 6379）
+      - '16379:6379'
     volumes:
       - redis_data:/data
     healthcheck:

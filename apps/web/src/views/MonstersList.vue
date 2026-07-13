@@ -5,7 +5,10 @@
     <div v-else class="content">
       <div class="header">
         <button @click="goBack" class="btn btn-secondary">← 返回世界</button>
-        <button @click="showCreateModal = true" class="btn btn-primary">+ 新建怪物</button>
+        <div class="header-actions">
+          <button type="button" class="btn btn-secondary" @click="openMonsterMdImport">Markdown 匯入</button>
+          <button @click="showCreateModal = true" class="btn btn-primary">+ 新建怪物</button>
+        </div>
       </div>
 
       <h1>怪物列表</h1>
@@ -35,6 +38,18 @@
           </div>
         </div>
       </div>
+
+      <MarkdownImportModal
+        v-model:show="showImportMdModal"
+        v-model:text="importMdText"
+        title="從 Markdown 匯入（新建怪物）"
+        hint="貼上後按「套用並開啟新建表單」。特性／動作／傳奇動作可用列表項目；技能區塊可放 JSON 程式碼塊。"
+        :example-text="MONSTER_MARKDOWN_EXAMPLE"
+        example-filename="monster-example.md"
+        :error="importMdError"
+        placeholder="# 怪物名稱&#10;&#10;類型: …&#10;…"
+        @apply="applyMonsterMdImport"
+      />
 
       <!-- Create Monster Modal -->
       <div v-if="showCreateModal" class="modal-overlay" @click="showCreateModal = false">
@@ -144,6 +159,9 @@ import { ref, onMounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { api } from '../services/api';
 import type { Monster, CreateMonsterSchema } from '@dnd/shared';
+import MarkdownImportModal from '../components/MarkdownImportModal.vue';
+import { parseMonsterMarkdown } from '../lib/parseEntityMarkdown';
+import { MONSTER_MARKDOWN_EXAMPLE } from '../lib/entityMarkdownExamples';
 
 const router = useRouter();
 const route = useRoute();
@@ -155,19 +173,72 @@ const monstersLoading = ref(false);
 const monstersError = ref<string | null>(null);
 const showCreateModal = ref(false);
 const creating = ref(false);
+const showImportMdModal = ref(false);
+const importMdText = ref('');
+const importMdError = ref<string | null>(null);
 
-const createForm = ref<CreateMonsterSchema>({
-  name: '',
-  description: '',
-  type: '',
-  size: '',
-  challengeRating: '',
-  armorClass: undefined,
-  hitPoints: undefined,
-  imageUrl: '',
-});
+function emptyMonsterForm(): CreateMonsterSchema {
+  return {
+    name: '',
+    description: '',
+    type: '',
+    size: '',
+    alignment: '',
+    challengeRating: '',
+    armorClass: undefined,
+    hitPoints: undefined,
+    speed: '',
+    str: undefined,
+    dex: undefined,
+    con: undefined,
+    int: undefined,
+    wis: undefined,
+    cha: undefined,
+    skills: undefined,
+    senses: '',
+    languages: '',
+    traits: undefined,
+    actions: undefined,
+    legendaryActions: undefined,
+    imageUrl: '',
+    notes: '',
+  };
+}
+
+const createForm = ref<CreateMonsterSchema>(emptyMonsterForm());
 
 const uploadingImage = ref(false);
+
+function openMonsterMdImport() {
+  importMdError.value = null;
+  importMdText.value = '';
+  showImportMdModal.value = true;
+}
+
+function applyMonsterMdImport() {
+  importMdError.value = null;
+  const raw = importMdText.value.trim();
+  if (!raw) {
+    importMdError.value = '請貼上 Markdown 內容';
+    return;
+  }
+  const parsed = parseMonsterMarkdown(raw);
+  if (!parsed.name?.trim()) {
+    importMdError.value = '請提供名稱（第一行 # 標題或「名稱:」）';
+    return;
+  }
+  const base = emptyMonsterForm();
+  const fromMd = Object.fromEntries(
+    Object.entries(parsed).filter(([, v]) => v !== undefined),
+  ) as Partial<CreateMonsterSchema>;
+  createForm.value = {
+    ...base,
+    ...fromMd,
+    name: parsed.name.trim(),
+  };
+  showImportMdModal.value = false;
+  showCreateModal.value = true;
+}
 
 const handleImageUpload = async (event: Event) => {
   const target = event.target as HTMLInputElement;
@@ -206,16 +277,7 @@ const handleCreate = async () => {
     const monster = await api.createMonster(worldId, createForm.value);
     monsters.value.unshift(monster);
     showCreateModal.value = false;
-    createForm.value = {
-      name: '',
-      description: '',
-      type: '',
-      size: '',
-      challengeRating: '',
-      armorClass: undefined,
-      hitPoints: undefined,
-      imageUrl: '',
-    };
+    createForm.value = emptyMonsterForm();
   } catch (err) {
     monstersError.value = err instanceof Error ? err.message : '創建怪物失敗';
   } finally {
@@ -266,6 +328,13 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 2rem;
+}
+
+.header-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 h1 {

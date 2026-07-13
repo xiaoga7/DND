@@ -2,9 +2,18 @@
   <div class="app">
     <nav class="navbar">
       <div class="container">
-        <router-link to="/worlds" class="logo">DND App</router-link>
-        <div class="nav-links">
-          <router-link to="/worlds">Worlds</router-link>
+        <router-link to="/" class="logo">DND App</router-link>
+        <div v-if="isAuthenticated" class="nav-links">
+          <template v-if="isDM">
+            <router-link to="/worlds">世界管理</router-link>
+          </template>
+          <template v-else>
+            <router-link to="/player/dashboard">冒險面板</router-link>
+          </template>
+          <span class="role-badge" :class="isDM ? 'role-dm' : 'role-player'">
+            {{ isDM ? 'DM' : 'Player' }}
+          </span>
+          <button @click="handleLogout" class="btn-logout">登出</button>
         </div>
       </div>
     </nav>
@@ -15,7 +24,16 @@
 </template>
 
 <script setup lang="ts">
-// App component
+import { useRouter } from 'vue-router';
+import { useAuth } from './composables/useAuth';
+
+const router = useRouter();
+const { isAuthenticated, isDM, clearAuth } = useAuth();
+
+const handleLogout = () => {
+  clearAuth();
+  router.push('/login');
+};
 </script>
 
 <style>
@@ -61,6 +79,7 @@ body {
 .nav-links {
   display: flex;
   gap: 1.5rem;
+  align-items: center;
 }
 
 .nav-links a {
@@ -73,10 +92,43 @@ body {
   opacity: 0.8;
 }
 
+.role-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.2rem 0.6rem;
+  border-radius: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.role-dm {
+  background: #e74c3c;
+  color: white;
+}
+
+.role-player {
+  background: #42b983;
+  color: white;
+}
+
+.btn-logout {
+  background: #e74c3c;
+  color: white;
+  border: none;
+  padding: 0.4rem 0.8rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: background 0.2s;
+}
+
+.btn-logout:hover {
+  background: #c0392b;
+}
+
 .main-content {
   max-width: 1200px;
   margin: 0 auto;
   padding: 2rem;
 }
 </style>
-

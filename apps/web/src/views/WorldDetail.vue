@@ -6,6 +6,9 @@
       <!-- Header -->
       <WorldHeader :world="world" @go-back="goBack">
         <template #actions>
+          <button @click="showAIModal = true" class="btn btn-primary" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+            🤖 AI 故事分析
+          </button>
           <button @click="showEditModal = true" class="btn btn-primary">編輯</button>
           <button @click="handleDelete" class="btn btn-danger" :disabled="deleting">
             {{ deleting ? '刪除中...' : '刪除' }}
@@ -47,6 +50,50 @@
         />
       </div>
 
+      <!-- Staging review (DM) -->
+      <div v-if="isDM" class="staging-panel">
+        <div class="staging-panel-header">
+          <h2>審核暫存區 ({{ stagingEntities.length }})</h2>
+          <button type="button" class="btn btn-secondary btn-sm" @click="fetchStaging" :disabled="stagingLoading">
+            {{ stagingLoading ? '載入中…' : '重新整理' }}
+          </button>
+        </div>
+        <p class="staging-hint">
+          AI 故事分析的結果會先放在這裡；核准後才會寫入世界資料庫。
+        </p>
+        <div v-if="stagingError" class="error">{{ stagingError }}</div>
+        <div v-else-if="stagingEntities.length === 0" class="staging-empty">
+          目前沒有待審核項目
+        </div>
+        <div v-else class="staging-list">
+          <div v-for="entity in stagingEntities" :key="entity.id" class="staging-item">
+            <div class="staging-info">
+              <span class="staging-kind">{{ stagingKindLabel(entity.kind) }}</span>
+              <strong>{{ entity.data?.name || entity.data?.fromFaction || '（未命名）' }}</strong>
+              <p v-if="entity.data?.description" class="staging-desc">{{ entity.data.description }}</p>
+            </div>
+            <div class="staging-actions">
+              <button
+                type="button"
+                class="btn btn-small btn-danger"
+                :disabled="stagingBusyId === entity.id"
+                @click="rejectStaging(entity.id)"
+              >
+                拒絕
+              </button>
+              <button
+                type="button"
+                class="btn btn-small btn-success"
+                :disabled="stagingBusyId === entity.id"
+                @click="approveStaging(entity.id)"
+              >
+                核准
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Resource Cards -->
       <div class="resource-grid">
         <ResourceCard
@@ -55,14 +102,14 @@
           description="管理世界中的勢力關係"
           :primary-cta="factions.length === 0 ? {
             label: '建立第一個派系',
-            onClick: () => router.push({ name: 'factions-list', params: { id: world.id } })
+            onClick: () => world && router.push({ name: 'factions-list', params: { id: world.id } })
           } : {
             label: '查看所有派系',
-            onClick: () => router.push({ name: 'factions-list', params: { id: world.id } })
+            onClick: () => world && router.push({ name: 'factions-list', params: { id: world.id } })
           }"
           :secondary-cta="factions.length > 0 ? {
             label: '管理關係',
-            onClick: () => router.push({ name: 'factions-list', params: { id: world.id } })
+            onClick: () => world && router.push({ name: 'factions-list', params: { id: world.id } })
           } : undefined"
           :empty-icon="Users"
           empty-title="還沒有派系"
@@ -74,10 +121,10 @@
           description="建立世界地圖與子地圖"
           :primary-cta="maps.length === 0 ? {
             label: '建立第一張地圖',
-            onClick: () => router.push({ name: 'maps-list', params: { id: world.id } })
+            onClick: () => { if (world) router.push({ name: 'maps-list', params: { id: world.id } }); }
           } : {
             label: '查看所有地圖',
-            onClick: () => router.push({ name: 'maps-list', params: { id: world.id } })
+            onClick: () => { if (world) router.push({ name: 'maps-list', params: { id: world.id } }); }
           }"
           :empty-icon="MapPin"
           empty-title="還沒有地圖"
@@ -143,6 +190,25 @@
           empty-title="還沒有物品"
           empty-description="建立第一個物品，開始記錄裝備與道具。"
         />
+        <ResourceCard
+          title="百科"
+          :count="loreEntryCount()"
+          description="世界觀設定與背景資料，支援自建類別與條目"
+          :primary-cta="loreCategories.length === 0 ? {
+            label: '建立百科',
+            onClick: goToLore
+          } : {
+            label: '開啟百科',
+            onClick: goToLore
+          }"
+          :secondary-cta="loreCategories.length > 0 ? {
+            label: loreCategories.length + ' 個類別',
+            onClick: goToLore
+          } : undefined"
+          :empty-icon="BookOpen"
+          empty-title="尚無百科條目"
+          empty-description="新增類別與條目，整理世界觀；條目可設定是否對玩家揭露。"
+        />
       </div>
 
       <!-- Sessions Section -->
@@ -187,6 +253,9 @@
                 </span>
               </div>
             </div>
+            <button class="btn btn-live" @click.stop="goToLive(session.id)">
+              Live
+            </button>
             <button class="btn btn-secondary" @click.stop="goToSession(session.id)">
               開啟
             </button>
@@ -238,6 +307,49 @@
         </div>
       </div>
 
+      <!-- AI Story Analysis Modal -->
+      <div v-if="showAIModal" class="modal-overlay" @click="showAIModal = false">
+        <div class="modal ai-modal" @click.stop>
+          <h2>🤖 AI 故事分析</h2>
+          <p class="ai-description">
+            輸入故事內容，AI 會提取地圖、派系、NPC、怪物、物品等地點資料，並送到「審核暫存區」等待你核准後才寫入世界。
+          </p>
+          <form @submit.prevent="handleAnalyzeStory">
+            <div class="form-group">
+              <label for="story-content">故事內容 *</label>
+              <textarea
+                id="story-content"
+                v-model="storyContent"
+                placeholder="例如：在遙遠的艾爾達王國，有一個古老的龍族派系統治著北方山脈。他們與人類王國保持著緊張的貿易關係。一位名叫艾莉亞的年輕法師發現了一把傳奇的魔法劍..."
+                rows="10"
+                required
+                class="story-textarea"
+              ></textarea>
+            </div>
+            <div v-if="analyzingResult" class="analyzing-result">
+              <h3>分析結果：</h3>
+              <div class="result-summary">
+                <div class="result-item">地圖：{{ analyzingResult.summary.maps }}</div>
+                <div class="result-item">派系：{{ analyzingResult.summary.factions }}</div>
+                <div class="result-item">NPC：{{ analyzingResult.summary.npcs }}</div>
+                <div class="result-item">怪物：{{ analyzingResult.summary.monsters }}</div>
+                <div class="result-item">物品：{{ analyzingResult.summary.items }}</div>
+                <div class="result-item">地點：{{ analyzingResult.summary.locations }}</div>
+                <div class="result-item">派系關係：{{ analyzingResult.summary.factionRelations }}</div>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="button" @click="showAIModal = false" class="btn btn-secondary">
+                關閉
+              </button>
+              <button type="submit" class="btn btn-primary" :disabled="analyzing">
+                {{ analyzing ? '分析中...' : '開始分析' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
       <!-- Edit Modal -->
       <div v-if="showEditModal" class="modal-overlay" @click="showEditModal = false">
         <div class="modal" @click.stop>
@@ -280,14 +392,17 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { Calendar, Clock, MessageSquare, Map, MapPin, Users, User, UserCircle, Sword, Package } from 'lucide-vue-next';
+import { Calendar, Clock, MessageSquare, Map, MapPin, Users, User, UserCircle, Sword, Package, BookOpen } from 'lucide-vue-next';
 import { api } from '../services/api';
-import type { World, UpdateWorldSchema, Session, CreateSessionSchema, PC, Map as WorldMap, Faction, NPC, Monster, Item } from '@dnd/shared';
+import { useAuth } from '../composables/useAuth';
+import type { World, UpdateWorldSchema, Session, CreateSessionSchema, PC, Map as WorldMap, Faction, NPC, Monster, Item, LoreCategory } from '@dnd/shared';
 import WorldHeader from '../components/WorldHeader.vue';
 import StatCard from '../components/StatCard.vue';
 import ResourceCard from '../components/ResourceCard.vue';
 import SectionHeader from '../components/SectionHeader.vue';
 import EmptyState from '../components/EmptyState.vue';
+
+const { isDM } = useAuth();
 
 const router = useRouter();
 const route = useRoute();
@@ -299,6 +414,7 @@ const factions = ref<Faction[]>([]);
 const npcs = ref<NPC[]>([]);
 const monsters = ref<Monster[]>([]);
 const items = ref<Item[]>([]);
+const loreCategories = ref<LoreCategory[]>([]);
 const loading = ref(true);
 const error = ref<string | null>(null);
 const sessionsLoading = ref(false);
@@ -307,9 +423,28 @@ const pcsLoading = ref(false);
 const pcsError = ref<string | null>(null);
 const showEditModal = ref(false);
 const showCreateSessionModal = ref(false);
+const showAIModal = ref(false);
 const updating = ref(false);
 const deleting = ref(false);
 const creatingSession = ref(false);
+const analyzing = ref(false);
+const storyContent = ref('');
+const analyzingResult = ref<{
+  message: string;
+  summary: {
+    maps: number;
+    factions: number;
+    npcs: number;
+    monsters: number;
+    items: number;
+    locations: number;
+    factionRelations: number;
+  };
+} | null>(null);
+const stagingEntities = ref<any[]>([]);
+const stagingLoading = ref(false);
+const stagingError = ref<string | null>(null);
+const stagingBusyId = ref<string | null>(null);
 
 const editForm = ref<UpdateWorldSchema>({
   name: '',
@@ -332,7 +467,17 @@ const fetchWorld = async () => {
       name: world.value.name,
       description: world.value.description || '',
     };
-    await Promise.all([fetchSessions(), fetchPCs(), fetchMaps(), fetchFactions(), fetchNPCs(), fetchMonsters(), fetchItems()]);
+    await Promise.all([
+      fetchSessions(),
+      fetchPCs(),
+      fetchMaps(),
+      fetchFactions(),
+      fetchNPCs(),
+      fetchMonsters(),
+      fetchItems(),
+      fetchLore(),
+      fetchStaging(),
+    ]);
   } catch (err) {
     error.value = err instanceof Error ? err.message : '載入世界失敗';
   } finally {
@@ -411,17 +556,46 @@ const fetchItems = async () => {
   }
 };
 
+const fetchLore = async () => {
+  if (!world.value) return;
+  try {
+    loreCategories.value = await api.getWorldLoreCategories(world.value.id);
+  } catch (err) {
+    console.error('Failed to fetch lore:', err);
+  }
+};
+
+const loreEntryCount = () => {
+  return loreCategories.value.reduce((n, c) => n + (c.entries?.length ?? 0), 0);
+};
+
+const goToLore = () => {
+  if (world.value) {
+    router.push({ name: 'lore-wiki', params: { id: world.value.id } });
+  }
+};
+
 const handleCreateSession = async () => {
   if (!world.value || !createSessionForm.value.title.trim()) return;
 
   creatingSession.value = true;
   try {
-    const session = await api.createSession(world.value.id, createSessionForm.value);
+    // Convert datetime-local format to ISO 8601 format
+    const sessionData: CreateSessionSchema = {
+      title: createSessionForm.value.title,
+      description: createSessionForm.value.description?.trim() || undefined,
+      sessionDate: createSessionForm.value.sessionDate?.trim()
+        ? new Date(createSessionForm.value.sessionDate).toISOString()
+        : undefined,
+    };
+    
+    const session = await api.createSession(world.value.id, sessionData);
     sessions.value.unshift(session);
     showCreateSessionModal.value = false;
     createSessionForm.value = { title: '', description: '', sessionDate: '' };
   } catch (err) {
     sessionsError.value = err instanceof Error ? err.message : '建立會話失敗';
+    console.error('Failed to create session:', err);
   } finally {
     creatingSession.value = false;
   }
@@ -429,6 +603,10 @@ const handleCreateSession = async () => {
 
 const goToSession = (id: string) => {
   router.push(`/sessions/${id}`);
+};
+
+const goToLive = (id: string) => {
+  router.push(`/sessions/${id}/live`);
 };
 
 const goToPCs = () => {
@@ -454,6 +632,99 @@ const goToItems = () => {
     router.push({ name: 'items-list', params: { id: world.value.id } });
   }
 };
+
+const handleAnalyzeStory = async () => {
+  if (!world.value || !storyContent.value.trim()) return;
+
+  analyzing.value = true;
+  analyzingResult.value = null;
+  error.value = null;
+
+  try {
+    const result = await api.analyzeStory(world.value.id, storyContent.value);
+    analyzingResult.value = result;
+    await fetchStaging();
+
+    const total =
+      result.summary.maps +
+      result.summary.factions +
+      result.summary.npcs +
+      result.summary.monsters +
+      result.summary.items +
+      result.summary.locations +
+      result.summary.factionRelations;
+    alert(
+      `已送審 ${total} 筆至暫存區（地圖 ${result.summary.maps}、派系 ${result.summary.factions}、NPC ${result.summary.npcs}、怪物 ${result.summary.monsters}、物品 ${result.summary.items}、地點 ${result.summary.locations}、派系關係 ${result.summary.factionRelations}）。請在頁面「審核暫存區」核准後才會寫入世界。`,
+    );
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'AI 分析失敗';
+    console.error('Failed to analyze story:', err);
+  } finally {
+    analyzing.value = false;
+  }
+};
+
+const stagingKindLabel = (kind: string) => {
+  const labels: Record<string, string> = {
+    map: '地圖',
+    faction: '派系',
+    npc: 'NPC',
+    monster: '怪物',
+    item: '物品',
+    location: '地點',
+    faction_relation: '派系關係',
+  };
+  return labels[kind] || kind;
+};
+
+async function fetchStaging() {
+  if (!world.value || !isDM.value) {
+    stagingEntities.value = [];
+    return;
+  }
+  stagingLoading.value = true;
+  stagingError.value = null;
+  try {
+    stagingEntities.value = await api.getStagingEntities(world.value.id);
+  } catch (err) {
+    stagingError.value = err instanceof Error ? err.message : '載入暫存區失敗';
+  } finally {
+    stagingLoading.value = false;
+  }
+}
+
+async function approveStaging(id: string) {
+  stagingBusyId.value = id;
+  stagingError.value = null;
+  try {
+    await api.approveStagingEntity(id);
+    stagingEntities.value = stagingEntities.value.filter((e) => e.id !== id);
+    await Promise.all([
+      fetchMaps(),
+      fetchFactions(),
+      fetchNPCs(),
+      fetchMonsters(),
+      fetchItems(),
+    ]);
+  } catch (err) {
+    stagingError.value = err instanceof Error ? err.message : '核准失敗';
+  } finally {
+    stagingBusyId.value = null;
+  }
+}
+
+async function rejectStaging(id: string) {
+  stagingBusyId.value = id;
+  stagingError.value = null;
+  try {
+    await api.rejectStagingEntity(id);
+    stagingEntities.value = stagingEntities.value.filter((e) => e.id !== id);
+  } catch (err) {
+    stagingError.value = err instanceof Error ? err.message : '拒絕失敗';
+  } finally {
+    stagingBusyId.value = null;
+  }
+}
 
 const handleUpdate = async () => {
   if (!world.value || !editForm.value.name?.trim()) return;
@@ -535,6 +806,116 @@ onMounted(() => {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: var(--space-4);
+}
+
+.staging-panel {
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 8px;
+  padding: 1.25rem 1.5rem;
+  margin-bottom: var(--space-6);
+}
+
+.staging-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.staging-panel-header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  color: #2c3e50;
+}
+
+.staging-hint {
+  margin: 0 0 1rem;
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+.staging-empty {
+  color: #94a3b8;
+  padding: 1rem 0;
+}
+
+.staging-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.staging-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  background: #f8fafc;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+}
+
+.staging-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.staging-kind {
+  display: inline-block;
+  font-size: 0.75rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  background: #e0e7ff;
+  color: #3730a3;
+  margin-right: 0.5rem;
+}
+
+.staging-desc {
+  margin: 0.35rem 0 0;
+  color: #64748b;
+  font-size: 0.875rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.staging-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.btn-sm {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+.btn-small {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.8rem;
+}
+
+.btn-success {
+  background: #16a34a;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.btn-success:hover:not(:disabled) {
+  background: #15803d;
+}
+
+.btn-success:disabled,
+.btn-danger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 /* Resource Grid */
@@ -654,6 +1035,16 @@ onMounted(() => {
   border-color: var(--border-hover);
 }
 
+.btn-live {
+  background: #8e44ad;
+  color: white;
+  border: none;
+}
+
+.btn-live:hover {
+  background: #7d3c98;
+}
+
 .btn-danger {
   background: var(--danger);
   color: white;
@@ -723,6 +1114,55 @@ onMounted(() => {
   background: var(--surface);
   color: var(--text);
   box-sizing: border-box;
+}
+
+/* AI Modal Styles */
+.ai-modal {
+  max-width: 700px;
+}
+
+.ai-description {
+  color: var(--subtext);
+  font-size: 0.875rem;
+  margin-bottom: var(--space-4);
+  line-height: 1.6;
+}
+
+.story-textarea {
+  font-family: 'Courier New', monospace;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  resize: vertical;
+  min-height: 200px;
+}
+
+.analyzing-result {
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  background: var(--muted);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+
+.analyzing-result h3 {
+  margin: 0 0 var(--space-3) 0;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.result-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--space-2);
+}
+
+.result-item {
+  padding: var(--space-2);
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  color: var(--text);
+  text-align: center;
 }
 
 .form-group input:focus,

@@ -7,6 +7,7 @@ import type {
   UpdateSessionSchema,
   SessionLog,
   CreateSessionLogSchema,
+  UpdateSessionLogSchema,
   PC,
   CreatePCSchema,
   UpdatePCSchema,
@@ -43,23 +44,62 @@ import type {
   Item,
   CreateItemSchema,
   UpdateItemSchema,
+  LoreCategory,
+  LoreEntry,
+  CreateLoreCategorySchema,
+  UpdateLoreCategorySchema,
+  CreateLoreEntrySchema,
+  UpdateLoreEntrySchema,
+  Location,
+  CreateLocationSchema,
+  UpdateLocationSchema,
+  LocationItem,
+  CreateLocationItemSchema,
+  UpdateLocationItemSchema,
 } from '@dnd/shared';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+import { clearAuth } from '../composables/useAuth';
+
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 async function request<T>(
   endpoint: string,
   options?: RequestInit
 ): Promise<T> {
+  const token = localStorage.getItem('dnd_token');
+  const method = (options?.method || 'GET').toUpperCase();
+  const needsJsonBody = ['POST', 'PUT', 'PATCH'].includes(method);
+  // Fastify rejects empty body when Content-Type is application/json
+  const body =
+    options?.body !== undefined
+      ? options.body
+      : needsJsonBody
+        ? '{}'
+        : undefined;
+
+  const headers: Record<string, string> = {
+    ...((options?.headers as Record<string, string>) || {}),
+  };
+  if (body !== undefined && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...options?.headers,
-    },
     ...options,
+    method,
+    headers,
+    body,
   });
 
   if (!response.ok) {
+    if (response.status === 401) {
+      clearAuth();
+      window.location.href = '/login';
+    }
     const error = await response.json().catch(() => ({ error: 'Unknown error' }));
     throw new Error(error.error || `HTTP error! status: ${response.status}`);
   }
@@ -68,6 +108,25 @@ async function request<T>(
 }
 
 export const api = {
+  // Auth
+  login: (data: any): Promise<{ token: string; user: any }> => {
+    return request<{ token: string; user: any }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  register: (data: any): Promise<{ token: string; user: any }> => {
+    return request<{ token: string; user: any }>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  getUsers: (): Promise<Array<{ id: string; username: string; role: string; createdAt: string }>> => {
+    return request('/users');
+  },
+
   // Worlds
   getWorlds: (): Promise<World[]> => {
     return request<World[]>('/worlds');
@@ -136,6 +195,82 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(data),
     });
+  },
+
+  updateSessionLog: (sessionId: string, logId: string, data: UpdateSessionLogSchema): Promise<SessionLog> => {
+    return request<SessionLog>(`/sessions/${sessionId}/logs/${logId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  // Combat / Encounters
+  getActiveEncounter: (sessionId: string): Promise<import('@dnd/shared').Encounter | null> => {
+    return request(`/sessions/${sessionId}/encounters/active`);
+  },
+
+  getEncounters: (sessionId: string): Promise<import('@dnd/shared').Encounter[]> => {
+    return request(`/sessions/${sessionId}/encounters`);
+  },
+
+  createEncounter: (
+    sessionId: string,
+    data: import('@dnd/shared').CreateEncounterSchema
+  ): Promise<import('@dnd/shared').Encounter> => {
+    return request(`/sessions/${sessionId}/encounters`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  updateEncounter: (
+    id: string,
+    data: import('@dnd/shared').UpdateEncounterSchema
+  ): Promise<import('@dnd/shared').Encounter> => {
+    return request(`/encounters/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  startEncounter: (id: string): Promise<import('@dnd/shared').Encounter> => {
+    return request(`/encounters/${id}/start`, { method: 'POST' });
+  },
+
+  nextTurn: (id: string): Promise<import('@dnd/shared').Encounter> => {
+    return request(`/encounters/${id}/next-turn`, { method: 'POST' });
+  },
+
+  rollInitiative: (id: string): Promise<import('@dnd/shared').Encounter> => {
+    return request(`/encounters/${id}/roll-initiative`, { method: 'POST' });
+  },
+
+  endEncounter: (id: string): Promise<import('@dnd/shared').Encounter> => {
+    return request(`/encounters/${id}/end`, { method: 'POST' });
+  },
+
+  addCombatant: (
+    encounterId: string,
+    data: import('@dnd/shared').CreateCombatantSchema
+  ): Promise<import('@dnd/shared').Encounter> => {
+    return request(`/encounters/${encounterId}/combatants`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  updateCombatant: (
+    id: string,
+    data: import('@dnd/shared').UpdateCombatantSchema
+  ): Promise<import('@dnd/shared').Encounter> => {
+    return request(`/encounter-combatants/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  deleteCombatant: (id: string): Promise<import('@dnd/shared').Encounter> => {
+    return request(`/encounter-combatants/${id}`, { method: 'DELETE' });
   },
 
   // PCs
@@ -436,6 +571,51 @@ export const api = {
     });
   },
 
+  // Lore (百科)
+  getWorldLoreCategories: (worldId: string): Promise<LoreCategory[]> => {
+    return request<LoreCategory[]>(`/worlds/${worldId}/lore-categories`);
+  },
+
+  createLoreCategory: (worldId: string, data: CreateLoreCategorySchema): Promise<LoreCategory> => {
+    return request<LoreCategory>(`/worlds/${worldId}/lore-categories`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  updateLoreCategory: (categoryId: string, data: UpdateLoreCategorySchema): Promise<LoreCategory> => {
+    return request<LoreCategory>(`/lore-categories/${categoryId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  deleteLoreCategory: (categoryId: string): Promise<void> => {
+    return request<void>(`/lore-categories/${categoryId}`, {
+      method: 'DELETE',
+    });
+  },
+
+  createLoreEntry: (categoryId: string, data: CreateLoreEntrySchema): Promise<LoreEntry> => {
+    return request<LoreEntry>(`/lore-categories/${categoryId}/entries`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  updateLoreEntry: (entryId: string, data: UpdateLoreEntrySchema): Promise<LoreEntry> => {
+    return request<LoreEntry>(`/lore-entries/${entryId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  deleteLoreEntry: (entryId: string): Promise<void> => {
+    return request<void>(`/lore-entries/${entryId}`, {
+      method: 'DELETE',
+    });
+  },
+
   // Image Upload
   uploadImage: async (category: 'npc' | 'monster' | 'item', file: File): Promise<{ imageUrl: string }> => {
     const formData = new FormData();
@@ -500,6 +680,42 @@ export const api = {
 
   deleteLocationItem: (locationId: string, itemId: string): Promise<void> => {
     return request<void>(`/locations/${locationId}/items/${itemId}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // AI Story Analysis — entities go to staging for DM review
+  analyzeStory: (worldId: string, storyContent: string): Promise<{
+    message: string;
+    summary: {
+      maps: number;
+      factions: number;
+      npcs: number;
+      monsters: number;
+      items: number;
+      locations: number;
+      factionRelations: number;
+    };
+  }> => {
+    return request(`/worlds/${worldId}/analyze-story`, {
+      method: 'POST',
+      body: JSON.stringify({ storyContent }),
+    });
+  },
+
+  // Staging
+  getStagingEntities: (worldId: string): Promise<any[]> => {
+    return request<any[]>(`/worlds/${worldId}/staging`);
+  },
+
+  approveStagingEntity: (id: string): Promise<any> => {
+    return request<any>(`/staging/${id}/approve`, {
+      method: 'POST',
+    });
+  },
+
+  rejectStagingEntity: (id: string): Promise<void> => {
+    return request<void>(`/staging/${id}`, {
       method: 'DELETE',
     });
   },

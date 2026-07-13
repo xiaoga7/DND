@@ -7,7 +7,8 @@
       <div class="maps-sidebar">
         <div class="sidebar-header">
           <button @click="goBack" class="btn btn-secondary">← 回到世界</button>
-          <button @click="showCreateModal = true" class="btn btn-primary">+ 新增地圖</button>
+          <button type="button" class="btn btn-secondary" @click="openMapMdImport">Markdown 匯入</button>
+          <button @click="openCreateRootMap" class="btn btn-primary">+ 新增地圖</button>
         </div>
         <h2>地圖列表</h2>
         <div v-if="maps.length === 0" class="empty">
@@ -15,7 +16,7 @@
         </div>
         <div v-else class="map-tree">
           <MapTreeNode
-            v-for="map in rootMaps"
+            v-for="map in mapTreeRoots"
             :key="map.id"
             :map="map"
             :selected-map-id="selectedMapId"
@@ -34,6 +35,15 @@
           <div class="map-preview-header">
             <h3>{{ selectedMap.name }}</h3>
             <div class="map-actions">
+              <button
+                v-if="isDM"
+                class="btn btn-reveal-map"
+                :class="{ 'is-revealed': selectedMap.isRevealed }"
+                :title="selectedMap.isRevealed ? '對玩家隱藏' : '向玩家揭露'"
+                @click="toggleReveal"
+              >
+                {{ selectedMap.isRevealed ? '👁 已揭露' : '🔒 未揭露' }}
+              </button>
               <button @click="goToMapDetail" class="btn btn-primary">查看詳情</button>
               <button @click="showEditModal = true" class="btn btn-secondary">編輯</button>
               <button @click="handleDelete" class="btn btn-danger" :disabled="deleting">
@@ -51,7 +61,7 @@
             <p>尚未上傳地圖圖片</p>
           </div>
           <div class="map-stats">
-            <span>子地圖: {{ selectedMap.childMaps?.length || 0 }}</span>
+            <span>子地圖: {{ selectedMapChildCount }}</span>
             <span>圖層: {{ selectedMap.layers?.length || 0 }}</span>
             <span>標記: {{ selectedMap.markers?.length || 0 }}</span>
           </div>
@@ -59,10 +69,24 @@
       </div>
     </div>
 
+    <MarkdownImportModal
+      v-model:show="showImportMdModal"
+      v-model:text="importMdText"
+      title="從 Markdown 匯入（新建地圖）"
+      hint="貼上後按「套用並開啟新建表單」。父地圖可填 UUID 或與現有地圖完全一致的名稱；圖片 URL 須為有效網址。"
+      :example-text="MAP_MARKDOWN_EXAMPLE"
+      example-filename="map-example.md"
+      :error="importMdError"
+      placeholder="# 地圖名稱&#10;&#10;父地圖名: …&#10;…"
+      @apply="applyMapMdImport"
+    />
+
     <!-- Create Map Modal -->
-    <div v-if="showCreateModal" class="modal-overlay" @click="showCreateModal = false">
+    <div v-if="showCreateModal" class="modal-overlay" @click="closeCreateModal">
       <div class="modal" @click.stop>
-        <h2>{{ createParentMapId ? '建立子地圖' : '建立新地圖' }}</h2>
+        <h2>
+          {{ createParentMapId ? `建立子地圖（父：${createParentMapName || '未知'}）` : '建立新地圖' }}
+        </h2>
         <form @submit.prevent="handleCreate">
           <div class="form-group">
             <label for="map-name">名稱 *</label>
@@ -93,7 +117,7 @@
             />
           </div>
           <div class="form-actions">
-            <button type="button" @click="showCreateModal = false" class="btn btn-secondary">
+            <button type="button" @click="closeCreateModal" class="btn btn-secondary">
               取消
             </button>
             <button type="submit" class="btn btn-primary" :disabled="creating">
@@ -155,8 +179,14 @@
 import { ref, computed, onMounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { api } from '../services/api';
+import { useAuth } from '../composables/useAuth';
 import type { Map, CreateMapSchema, UpdateMapSchema } from '@dnd/shared';
 import MapTreeNode from '../components/MapTreeNode.vue';
+import MarkdownImportModal from '../components/MarkdownImportModal.vue';
+import { parseMapMarkdown } from '../lib/parseEntityMarkdown';
+import { MAP_MARKDOWN_EXAMPLE } from '../lib/entityMarkdownExamples';
+
+const { isDM } = useAuth();
 
 const router = useRouter();
 const route = useRoute();
@@ -172,12 +202,16 @@ const creating = ref(false);
 const updating = ref(false);
 const deleting = ref(false);
 const createParentMapId = ref<string | null>(null);
+const showImportMdModal = ref(false);
+const importMdText = ref('');
+const importMdError = ref<string | null>(null);
 
 const createForm = ref<CreateMapSchema>({
   name: '',
   description: '',
   imageUrl: '',
   parentMapId: null,
+  isRevealed: false,
 });
 
 const editForm = ref<UpdateMapSchema>({
@@ -186,8 +220,30 @@ const editForm = ref<UpdateMapSchema>({
   imageUrl: '',
 });
 
-const rootMaps = computed(() => {
-  return maps.value.filter((map) => !map.parentMapId);
+type MapTreeNodeType = Map & { childMaps: MapTreeNodeType[] };
+
+const mapTreeRoots = computed<MapTreeNodeType[]>(() => {
+  const byId = new Map<string, MapTreeNodeType>();
+  for (const m of maps.value) {
+    byId.set(m.id, { ...m, childMaps: [] });
+  }
+
+  const roots: MapTreeNodeType[] = [];
+  for (const node of byId.values()) {
+    if (node.parentMapId && byId.has(node.parentMapId)) {
+      byId.get(node.parentMapId)!.childMaps.push(node);
+    } else {
+      roots.push(node);
+    }
+  }
+
+  const sortTree = (nodes: MapTreeNodeType[]) => {
+    nodes.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+    for (const n of nodes) sortTree(n.childMaps);
+  };
+  sortTree(roots);
+
+  return roots;
 });
 
 const selectedMap = computed(() => {
@@ -195,11 +251,38 @@ const selectedMap = computed(() => {
   return maps.value.find((m) => m.id === selectedMapId.value) || null;
 });
 
+const selectedMapChildCount = computed(() => {
+  if (!selectedMapId.value) return 0;
+  return maps.value.filter((m) => m.parentMapId === selectedMapId.value).length;
+});
+
+const createParentMapName = computed(() => {
+  if (!createParentMapId.value) return null;
+  return maps.value.find((m) => m.id === createParentMapId.value)?.name || null;
+});
+
+const flattenMapsTree = (roots: Map[]): Map[] => {
+  const out: Map[] = [];
+  const visited = new Set<string>();
+
+  const walk = (node: Map) => {
+    if (visited.has(node.id)) return;
+    visited.add(node.id);
+    out.push(node);
+    for (const child of node.childMaps || []) walk(child);
+  };
+
+  for (const r of roots) walk(r);
+  return out;
+};
+
 const fetchMaps = async () => {
   loading.value = true;
   error.value = null;
   try {
-    maps.value = await api.getWorldMaps(worldId);
+    const roots = await api.getWorldMaps(worldId);
+    // 後端目前回傳「根地圖 + childMaps」，但前端需要扁平資料來重建樹狀並支援多層操作。
+    maps.value = flattenMapsTree(roots);
   } catch (err) {
     error.value = err instanceof Error ? err.message : '載入地圖失敗';
   } finally {
@@ -209,6 +292,58 @@ const fetchMaps = async () => {
 
 const selectMap = (mapId: string) => {
   selectedMapId.value = mapId;
+};
+
+const scrollSelectedIntoView = () => {
+  // Best-effort UX: auto-scroll active item into view after create/select.
+  requestAnimationFrame(() => {
+    const el = document.querySelector('.map-tree-item.active') as HTMLElement | null;
+    el?.scrollIntoView({ block: 'nearest' });
+  });
+};
+
+const openCreateRootMap = () => {
+  createParentMapId.value = null;
+  createForm.value.parentMapId = null;
+  showCreateModal.value = true;
+};
+
+function openMapMdImport() {
+  importMdError.value = null;
+  importMdText.value = '';
+  showImportMdModal.value = true;
+}
+
+function applyMapMdImport() {
+  importMdError.value = null;
+  const raw = importMdText.value.trim();
+  if (!raw) {
+    importMdError.value = '請貼上 Markdown 內容';
+    return;
+  }
+  const parsed = parseMapMarkdown(raw, {
+    maps: maps.value.map((m) => ({ id: m.id, name: m.name })),
+  });
+  if (!parsed.name?.trim()) {
+    importMdError.value = '請提供名稱（第一行 # 標題或「名稱:」）';
+    return;
+  }
+  createForm.value = {
+    name: parsed.name.trim(),
+    description: (parsed.description ?? '').trim(),
+    imageUrl: parsed.imageUrl ?? '',
+    parentMapId: null,
+    isRevealed: parsed.isRevealed ?? false,
+  };
+  createParentMapId.value = parsed.parentMapId ?? null;
+  showImportMdModal.value = false;
+  showCreateModal.value = true;
+}
+
+const closeCreateModal = () => {
+  showCreateModal.value = false;
+  createForm.value = { name: '', description: '', imageUrl: '', parentMapId: null, isRevealed: false };
+  createParentMapId.value = null;
 };
 
 const handleCreateChild = (parentMapId: string) => {
@@ -227,13 +362,13 @@ const handleCreate = async () => {
       description: createForm.value.description || undefined,
       imageUrl: createForm.value.imageUrl || undefined,
       parentMapId: createParentMapId.value || undefined,
+      isRevealed: createForm.value.isRevealed ?? false,
     };
     const newMap = await api.createMap(worldId, data);
     maps.value.push(newMap);
     selectedMapId.value = newMap.id;
-    showCreateModal.value = false;
-    createForm.value = { name: '', description: '', imageUrl: '', parentMapId: null };
-    createParentMapId.value = null;
+    closeCreateModal();
+    scrollSelectedIntoView();
   } catch (err) {
     error.value = err instanceof Error ? err.message : '建立地圖失敗';
   } finally {
@@ -285,6 +420,19 @@ const goBack = () => {
 const goToMapDetail = () => {
   if (selectedMap.value) {
     router.push(`/maps/${selectedMap.value.id}`);
+  }
+};
+
+const toggleReveal = async () => {
+  if (!selectedMap.value) return;
+  try {
+    const updated = await api.updateMap(selectedMap.value.id, { isRevealed: !selectedMap.value.isRevealed });
+    const index = maps.value.findIndex(m => m.id === updated.id);
+    if (index !== -1) {
+      maps.value[index] = { ...maps.value[index], ...updated };
+    }
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : '更新可見性失敗';
   }
 };
 
@@ -523,6 +671,26 @@ onMounted(() => {
 .btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+.btn-reveal-map {
+  padding: 0.5rem 1rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.875rem;
+  background: #f9f9f9;
+  transition: all 0.2s;
+}
+
+.btn-reveal-map:hover {
+  border-color: #42b983;
+}
+
+.btn-reveal-map.is-revealed {
+  color: #42b983;
+  border-color: #42b983;
+  background: #f0faf5;
 }
 </style>
 
